@@ -1,5 +1,5 @@
 "use client";
-import { API_BASE_URL } from "@/lib/config";
+import { apiFetch } from "@/lib/api";
 
 import { useState, useEffect } from "react";
 import { toast } from "@/lib/toast-store";
@@ -30,10 +30,9 @@ export default function StudentMeetingsView() {
   async function fetchMeetings() {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/meetings?role=student&user_id=${session.userId}`);
-      const data = await res.json();
-      if (data.success) {
-        setMeetings(data.meetings);
+      const res = await apiFetch<{ success?: boolean; meetings?: Meeting[] }>(`/api/meetings?role=student&user_id=${session.userId}`);
+      if (res.body.success) {
+        setMeetings(res.body.meetings || []);
       }
     } catch (err) {
       console.error(err);

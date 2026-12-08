@@ -10,7 +10,7 @@ import type { Course, Enrollment } from "@/lib/student/types";
 async function loadReviewable(studentId: string): Promise<Enrollment[] | null> {
   const enrollments = await fetchMyAdminEnrollments(studentId);
   if (!enrollments) return null;
-  const courses = (await fetchAllCourses().catch(() => null)) || [];
+  const courses = (await fetchAllCourses(studentId).catch(() => null)) || [];
   const byId: Record<string, Course> = {};
   courses.forEach((c) => (byId[String(c.course_id)] = c));
 

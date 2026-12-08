@@ -25,7 +25,7 @@ export default function AssignCoursesModal({ title, subtitle, courses, assignedI
   const [search, setSearch] = useState("");
   const [degreeFilter, setDegreeFilter] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
-  const [msg, setMsg] = useState<{ text: string; color: string }>({ text: "", color: "#1a1a2e" });
+  const [msg, setMsg] = useState<{ text: string; color: string }>({ text: "", color: "#18181b" });
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
 
   const q = search.toLowerCase();
@@ -44,7 +44,7 @@ export default function AssignCoursesModal({ title, subtitle, courses, assignedI
   const visibleCourses = selectedGroup ? (groups.get(selectedGroup) || []) : [];
 
   async function toggle(course: AdminCourse, selected: boolean) {
-    setMsg({ text: selected ? "Unassigning course..." : "Assigning course...", color: "#1a1a2e" });
+    setMsg({ text: selected ? "Unassigning course..." : "Assigning course...", color: "#18181b" });
     try {
       await (selected ? onUnassign(course.course_id) : onAssign(course.course_id));
       setMsg({ text: selected ? "Course unassigned successfully." : "Course assigned successfully.", color: "#18703a" });
@@ -55,11 +55,11 @@ export default function AssignCoursesModal({ title, subtitle, courses, assignedI
 
   return (
     <div className="fixed inset-0 z-100 flex items-center justify-center bg-gray-900/40 px-4">
-      <div className="w-full max-w-3xl rounded-xl bg-white shadow-2xl border border-pink-100 overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4" style={{ background: "linear-gradient(135deg, #1a1a2e, #e94560)" }}>
+      <div className="w-full max-w-3xl rounded-xl bg-white shadow-2xl border border-teal-100 overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4" style={{ background: "linear-gradient(135deg, #18181b, #0d9488)" }}>
           <div>
             <h2 className="text-xl font-bold text-white mb-1">{title}</h2>
-            <p className="text-sm text-pink-100">{subtitle}</p>
+            <p className="text-sm text-teal-100">{subtitle}</p>
           </div>
           <button
             type="button"
@@ -120,7 +120,7 @@ export default function AssignCoursesModal({ title, subtitle, courses, assignedI
                       type="button"
                       onClick={() => setSelectedGroup(groupName)}
                       className="text-left rounded-lg border px-4 py-3 font-semibold transition cursor-pointer hover:border-accent"
-                      style={{ marginBottom: 0, width: "100%", background: "#fff7f9", color: "#1a1a2e", borderColor: assignedCount > 0 ? "#1a1a2e" : "#f7c8d0" }}
+                      style={{ marginBottom: 0, width: "100%", background: "#f0fdfa", color: "#18181b", borderColor: assignedCount > 0 ? "#0d9488" : "#99f6e4" }}
                     >
                       <span className="block text-sm font-bold">{groupName}</span>
                       <span className="block text-xs mt-0.5 text-gray-500">{items.length} section{items.length !== 1 ? 's' : ''} available</span>
@@ -145,16 +145,16 @@ export default function AssignCoursesModal({ title, subtitle, courses, assignedI
                       className="text-left rounded-lg border px-4 py-3 font-semibold transition cursor-pointer"
                       style={{
                         marginBottom: 0, width: "100%",
-                        background: selected ? "#1a1a2e" : "#fff7f9",
-                        color: selected ? "#ffffff" : "#1a1a2e",
-                        borderColor: selected ? "#1a1a2e" : "#f7c8d0",
+                        background: selected ? "#18181b" : "#fff7f9",
+                        color: selected ? "#ffffff" : "#18181b",
+                        borderColor: selected ? "#18181b" : "#f7c8d0",
                       }}
                     >
                       <span className="block text-sm font-bold">{course.course_name || "Untitled Course"}{course.section_name ? ` (${course.section_name})` : ""}</span>
                       <span className="block text-xs mt-0.5" style={{ color: selected ? "#fbd0d8" : "#6b7280" }}>
                         Teacher: {course.teacher_name || "Unassigned"}
                       </span>
-                      <span className="block text-xs mt-1 font-semibold" style={{ color: selected ? "#fbd0d8" : "#e94560" }}>
+                      <span className="block text-xs mt-1 font-semibold" style={{ color: selected ? "#fbd0d8" : "#0d9488" }}>
                         {selected ? "Selected - click to unassign" : "Click to assign"}
                       </span>
                     </button>

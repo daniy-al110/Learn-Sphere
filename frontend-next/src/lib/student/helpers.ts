@@ -149,52 +149,82 @@ export function filterAssignments(list: Assignment[], search: string, status: st
 /* ───────────── fee challan print view ───────────── */
 
 export function challanPrintHtml(challan: FeeChallan): string {
-  const fee = challan.fee_per_credit_hour || 8000;
   const e = escapeHtml;
-  const rows = (challan.courses || [])
-    .map(
-      (course) => `
+  const orgName = challan.organization_name || "Academy";
+  const period = challan.billing_period || challan.semester || "Monthly Fee";
+  const totalAmount = challan.total_amount ?? challan.amount ?? 0;
+  const courseList = challan.courses || [];
+  const feePerCourse = challan.fee_per_course || (courseList.length > 0 ? Math.round(Number(totalAmount) / courseList.length) : Number(totalAmount));
+  const isFlat = challan.fee_mode === "flat_monthly";
+  const pd = challan.payment_details;
+
+  const rows = courseList.length > 0
+    ? courseList
+        .map(
+          (course) => `
     <tr>
-      <td>${e(course.course_id || "")}</td>
+      <td>${e(course.course_id || "-")}</td>
       <td>${e(course.course_name || "")}</td>
-      <td style="text-align:right;">${e(course.credit_hours ?? "-")}</td>
-      <td style="text-align:right;">${e(formatPKR((course.credit_hours || 0) * fee))}</td>
+      <td style="text-align:right;">${isFlat ? "Included" : e(formatPKR(feePerCourse))}</td>
     </tr>`,
-    )
-    .join("");
+        )
+        .join("")
+    : `
+    <tr>
+      <td>-</td>
+      <td>${e(period)} Tuition Fee</td>
+      <td style="text-align:right;">${e(formatPKR(totalAmount))}</td>
+    </tr>`;
+
+  const paymentHtml = pd && (pd.payment_method || pd.bank_name || pd.account_title || pd.account_number || pd.payment_instructions)
+    ? `<div class="payment-box">
+        <div class="payment-title">Payment Options & Instructions</div>
+        <div class="grid" style="margin-bottom:0;">
+          ${pd.payment_method ? `<div><div class="label">Method</div><div class="value">${e(pd.payment_method)}</div></div>` : ""}
+          ${pd.bank_name ? `<div><div class="label">Bank / Service</div><div class="value">${e(pd.bank_name)}</div></div>` : ""}
+          ${pd.account_title ? `<div><div class="label">Account Title</div><div class="value">${e(pd.account_title)}</div></div>` : ""}
+          ${pd.account_number ? `<div><div class="label">Account / Raast Number</div><div class="value">${e(pd.account_number)}</div></div>` : ""}
+        </div>
+        ${pd.payment_instructions ? `<div style="margin-top:8px;font-size:12px;color:#374151;">${e(pd.payment_instructions)}</div>` : ""}
+      </div>`
+    : "";
+
   return `<!doctype html>
 <html><head><title>${e(challan.challan_number)}</title>
 <style>
   @page { size: A4; margin: 18mm; }
   body { font-family: Arial, sans-serif; color: #111827; }
-  .header { border-bottom: 2px solid #e94560; padding-bottom: 12px; margin-bottom: 20px; }
-  h1 { margin: 0; color: #1a1a2e; font-size: 24px; }
-  h2 { margin: 4px 0 0; color: #e94560; font-size: 16px; }
+  .header { border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 20px; }
+  h1 { margin: 0; color: #18181b; font-size: 24px; }
+  h2 { margin: 4px 0 0; color: #0d9488; font-size: 16px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin-bottom: 18px; }
   .label { color: #6b7280; font-size: 12px; text-transform: uppercase; }
   .value { font-weight: bold; margin-top: 2px; }
   table { width: 100%; border-collapse: collapse; margin-top: 16px; }
   th, td { border: 1px solid #d1d5db; padding: 9px; font-size: 13px; }
-  th { background: #1a1a2e; color: white; text-align: left; }
+  th { background: #18181b; color: white; text-align: left; }
   .total { margin-top: 18px; text-align: right; font-size: 18px; font-weight: bold; }
+  .payment-box { margin-top: 20px; padding: 14px; border: 1px solid #d1d5db; border-radius: 6px; background: #f9fafb; }
+  .payment-title { font-weight: bold; font-size: 13px; color: #0d9488; margin-bottom: 10px; text-transform: uppercase; }
   .footer { margin-top: 36px; display: flex; justify-content: space-between; font-size: 12px; color: #6b7280; }
 </style></head><body>
-  <div class="header"><h1>Learning Sphere LMS</h1><h2>Semester Fee Challan</h2></div>
+  <div class="header"><h1>${e(orgName)}</h1><h2>Fee Challan</h2></div>
   <div class="grid">
     <div><div class="label">Challan ID</div><div class="value">${e(challan.challan_number)}</div></div>
     <div><div class="label">Status</div><div class="value">${e(challan.status)}</div></div>
-    <div><div class="label">Student</div><div class="value">${e(challan.student_name || "")}</div></div>
-    <div><div class="label">Email</div><div class="value">${e(challan.student_email || "")}</div></div>
-    <div><div class="label">Semester</div><div class="value">${e(challan.semester || "")}</div></div>
-    <div><div class="label">Issue Date</div><div class="value">${e(challan.issue_date || "")}</div></div>
-    <div><div class="label">Due Date</div><div class="value">${e(challan.due_date || "")}</div></div>
-    <div><div class="label">Fee Per Credit Hour</div><div class="value">${e(formatPKR(fee))}</div></div>
+    <div><div class="label">Student</div><div class="value">${e(challan.student_name || "-")}</div></div>
+    <div><div class="label">Email</div><div class="value">${e(challan.student_email || "-")}</div></div>
+    <div><div class="label">Billing Period</div><div class="value">${e(period)}</div></div>
+    <div><div class="label">Fee Type</div><div class="value">${isFlat ? "Flat Monthly Fee" : "Per-Course Fee"}</div></div>
+    <div><div class="label">Issue Date</div><div class="value">${e(challan.issue_date || new Date().toISOString().slice(0, 10))}</div></div>
+    <div><div class="label">Due Date</div><div class="value">${e(challan.due_date || "-")}</div></div>
   </div>
   <table>
-    <thead><tr><th>Course ID</th><th>Course</th><th style="text-align:right;">Credit Hours</th><th style="text-align:right;">Amount</th></tr></thead>
+    <thead><tr><th>Course ID</th><th>Description / Course</th><th style="text-align:right;">Fee</th></tr></thead>
     <tbody>${rows}</tbody>
   </table>
-  <div class="total">Total Credit Hours: ${e(challan.total_credit_hours ?? "-")}<br>Total Payable: ${e(formatPKR(challan.total_amount || challan.amount))}</div>
-  <div class="footer"><span>Generated by Learning Sphere LMS</span><span>Accounts Office Signature: ____________________</span></div>
+  <div class="total">Total Payable: ${e(formatPKR(totalAmount))}</div>
+  ${paymentHtml}
+  <div class="footer"><span>Generated by ${e(orgName)}</span><span>Accounts Office Signature: ____________________</span></div>
 </body></html>`;
 }

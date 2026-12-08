@@ -205,7 +205,7 @@ export default function ReviewsView() {
               <div key={i} className="mt-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
                 <div className="flex justify-between items-center mb-1">
                   <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Evaluation Log</span>
-                  <span className="text-xs font-bold text-accent" style={{ color: "#e94560" }}>Rating: {r.rating}/5</span>
+                  <span className="text-xs font-bold text-accent" style={{ color: "#0d9488" }}>Rating: {r.rating}/5</span>
                 </div>
                 <p className="text-sm text-gray-700 font-medium">{r.review}</p>
                 <div className="text-right text-[10px] text-gray-400 mt-1 font-semibold">

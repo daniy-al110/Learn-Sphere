@@ -8,7 +8,7 @@ const STATS = [
     value: "25,480+",
     change: "+18% this semester",
     icon: Users,
-    color: "text-pink-400",
+    color: "text-teal-400",
   },
   {
     label: "Accredited Faculty",
@@ -71,18 +71,18 @@ export default function StatsAndTestimonials() {
             return (
               <div
                 key={idx}
-                className="p-6 sm:p-8 rounded-3xl bg-slate-900/60 border border-white/10 backdrop-blur-xl relative overflow-hidden group hover:border-pink-500/30 transition-all"
+                className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 backdrop-blur-xl relative overflow-hidden group hover:border-teal-500/30 transition-all"
               >
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider">
                     {stat.label}
                   </span>
                   <Icon className={`w-5 h-5 ${stat.color}`} />
                 </div>
-                <div className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+                <div className="text-3xl sm:text-4xl font-black text-[#18181B] dark:text-white tracking-tight">
                   {stat.value}
                 </div>
-                <div className="text-xs text-slate-400 mt-2 flex items-center gap-1">
+                <div className="text-xs text-zinc-600 dark:text-zinc-400 mt-2 flex items-center gap-1">
                   <span>{stat.change}</span>
                 </div>
               </div>
@@ -92,10 +92,10 @@ export default function StatsAndTestimonials() {
 
         {/* Testimonials Header */}
         <div className="text-center max-w-3xl mx-auto mb-16">
-          <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+          <h2 className="text-3xl sm:text-4xl font-black text-[#18181B] dark:text-white tracking-tight">
             Trusted by Leaders in Higher Education
           </h2>
-          <p className="mt-3 text-slate-400 text-base">
+          <p className="mt-3 text-zinc-600 dark:text-zinc-400 text-base">
             Discover how students, professors, and systems architects experience LearnSphere daily.
           </p>
         </div>
@@ -105,7 +105,7 @@ export default function StatsAndTestimonials() {
           {TESTIMONIALS.map((t, idx) => (
             <div
               key={idx}
-              className="p-8 rounded-3xl bg-slate-900/70 border border-white/10 backdrop-blur-xl flex flex-col justify-between relative hover:border-white/20 transition-all shadow-xl"
+              className="p-8 rounded-3xl bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 backdrop-blur-xl flex flex-col justify-between relative hover:border-white/20 transition-all shadow-xl"
             >
               <div>
                 <div className="flex items-center gap-1 text-amber-400 mb-5">
@@ -113,18 +113,18 @@ export default function StatsAndTestimonials() {
                     <Star key={i} className="w-4 h-4 fill-amber-400" />
                   ))}
                 </div>
-                <p className="text-slate-300 text-sm leading-relaxed italic mb-6">
+                <p className="text-zinc-700 dark:text-zinc-300 text-sm leading-relaxed italic mb-6">
                   &ldquo;{t.quote}&rdquo;
                 </p>
               </div>
 
-              <div className="flex items-center gap-3 pt-4 border-t border-white/10">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-pink-500 to-rose-600 text-white font-bold flex items-center justify-center text-sm shadow-md">
+              <div className="flex items-center gap-3 pt-4 border-t border-zinc-200 dark:border-zinc-800">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-tr bg-teal-600 text-white font-bold flex items-center justify-center text-sm shadow-md">
                   {t.avatar}
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-white">{t.name}</h4>
-                  <p className="text-[11px] text-slate-400">{t.role}</p>
+                  <h4 className="text-sm font-bold text-[#18181B] dark:text-white">{t.name}</h4>
+                  <p className="text-[11px] text-zinc-600 dark:text-zinc-400">{t.role}</p>
                 </div>
               </div>
             </div>

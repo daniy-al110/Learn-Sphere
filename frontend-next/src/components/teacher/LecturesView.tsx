@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { toast } from "@/lib/toast-store";
 import { useSession } from "@/hooks/useSession";
-import { API_BASE_URL } from "@/lib/config";
+import { apiFetch, postJson } from "@/lib/api";
 import { Icon } from "../layout/icons";
 import { useTeacherCourses } from "./TeacherCoursesProvider";
 import { createClient } from "@supabase/supabase-js";
@@ -55,10 +55,9 @@ export default function LecturesView() {
   async function fetchLectures(courseId: number) {
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/api/lectures?course_id=${courseId}&teacher_id=${session.userId}`);
-      const data = await res.json();
-      if (data.success) {
-        setLectures(data.lectures);
+      const res = await apiFetch<{ success?: boolean; lectures?: Lecture[] }>(`/api/lectures?course_id=${courseId}&teacher_id=${session.userId}`);
+      if (res.body.success) {
+        setLectures(res.body.lectures || []);
       } else {
         toast.error("Failed to fetch lectures");
       }
@@ -72,9 +71,8 @@ export default function LecturesView() {
   async function handleDelete(id: number) {
     if (!confirm("Are you sure you want to delete this lecture?")) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/lectures/${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) {
+      const res = await apiFetch<{ success?: boolean }>(`/api/lectures/${id}`, { method: "DELETE" });
+      if (res.body.success) {
         toast.success("Lecture deleted");
         setLectures((prev) => prev.filter((l) => l.lecture_id !== id));
       } else {
@@ -116,19 +114,14 @@ export default function LecturesView() {
         throw new Error("Media URL or video file is required.");
       }
 
-      const res = await fetch(`${API_BASE_URL}/api/lectures`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...formData,
-          media_url: finalMediaUrl,
-          course_id: selectedCourse,
-          teacher_id: session.userId,
-          duration_minutes: formData.duration_minutes ? parseInt(formData.duration_minutes) : null
-        })
+      const res = await postJson<{ success?: boolean; error?: string }>("/api/lectures", {
+        ...formData,
+        media_url: finalMediaUrl,
+        course_id: selectedCourse,
+        teacher_id: session.userId,
+        duration_minutes: formData.duration_minutes ? parseInt(formData.duration_minutes) : null
       });
-
-      const data = await res.json();
+      const data = res.body;
       if (data.success) {
         toast.success("Lecture saved successfully");
         setShowModal(false);

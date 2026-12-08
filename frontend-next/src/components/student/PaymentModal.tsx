@@ -11,6 +11,10 @@ interface PaymentModalProps {
 
 export function PaymentModal({ challan, onClose, onSuccess }: PaymentModalProps) {
   const [processing, setProcessing] = useState(false);
+  const pd = challan.payment_details || null;
+  const hasWorkspacePaymentDetails = Boolean(pd && (pd.bank_name || pd.account_number || pd.account_title));
+  const [payMode, setPayMode] = useState<"reference" | "card">(hasWorkspacePaymentDetails ? "reference" : "card");
+  const [txRef, setTxRef] = useState("");
   const [cardNumber, setCardNumber] = useState("");
   const [expiry, setExpiry] = useState("");
   const [cvc, setCvc] = useState("");
@@ -18,26 +22,33 @@ export function PaymentModal({ challan, onClose, onSuccess }: PaymentModalProps)
 
   const handlePay = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cardNumber || !expiry || !cvc || !name) {
+    if (payMode === "reference") {
+      if (!txRef.trim()) {
+        toast.warning("Please enter your transaction / reference ID.");
+        return;
+      }
+    } else if (!cardNumber || !expiry || !cvc || !name) {
       toast.warning("Please fill in all card details.");
       return;
     }
-    
+
     setProcessing(true);
-    
+
     // Simulate payment gateway processing delay
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    await new Promise(resolve => setTimeout(resolve, 1200));
 
     try {
-      // We need to call an endpoint to mark this challan as paid.
-      // Assuming we can use a student endpoint or the admin endpoint if auth allows, 
-      // but let's create a dedicated payment endpoint or use the existing status update.
       const res = await fetch(`${API_BASE_URL}/api/student/fee-challans/${challan.challan_id}/pay`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: challan.total_amount || challan.amount, card_last4: cardNumber.slice(-4) })
+        body: JSON.stringify({
+          amount: challan.total_amount || challan.amount,
+          card_last4: payMode === "card" ? cardNumber.slice(-4) : txRef.trim().slice(-4),
+          payment_method: payMode === "reference" ? (pd?.payment_method || "Bank Transfer") : "Card",
+          transaction_ref: payMode === "reference" ? txRef.trim() : undefined,
+        })
       });
-      
+
       const data = await res.json();
       if (data.success) {
         toast.success("Payment processed successfully!");
@@ -59,16 +70,56 @@ export function PaymentModal({ challan, onClose, onSuccess }: PaymentModalProps)
           <div className="w-16 h-16 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-4">
             <Icon name="credit-card" className="w-8 h-8 text-white" />
           </div>
-          <h2 className="text-2xl font-bold">Secure Payment</h2>
+          <h2 className="text-2xl font-bold">{challan.organization_name || "Academy Payment"}</h2>
           <p className="text-gray-400 mt-1">Challan #{challan.challan_number}</p>
         </div>
-        
+
         <form onSubmit={handlePay} className="p-6 space-y-5">
-          <div className="text-center mb-6">
+          <div className="text-center mb-4">
             <p className="text-gray-500 text-sm font-medium">Amount to Pay</p>
             <p className="text-4xl font-black text-gray-900">Rs {challan.total_amount || challan.amount}</p>
           </div>
 
+          {hasWorkspacePaymentDetails ? (
+            <div className="rounded-xl border border-teal-200 bg-teal-50 p-3.5 text-xs text-gray-700 space-y-1">
+              <p className="font-bold text-teal-800 uppercase">{pd.payment_method || "Bank / Wallet Transfer"}</p>
+              {pd.bank_name ? <p><span className="font-semibold">Bank / Service:</span> {pd.bank_name}</p> : null}
+              {pd.account_title ? <p><span className="font-semibold">Account Title:</span> {pd.account_title}</p> : null}
+              {pd.account_number ? <p><span className="font-semibold">Account / Number:</span> {pd.account_number}</p> : null}
+              {pd.payment_instructions ? <p className="text-gray-600 pt-1">{pd.payment_instructions}</p> : null}
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setPayMode("reference")}
+              className={`rounded-lg py-2 transition ${payMode === "reference" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"}`}
+            >
+              {pd?.payment_method || "Transfer / Reference"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPayMode("card")}
+              className={`rounded-lg py-2 transition ${payMode === "card" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"}`}
+            >
+              Card Payment
+            </button>
+          </div>
+
+          {payMode === "reference" ? (
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Transaction / Reference ID</label>
+              <input
+                type="text"
+                value={txRef}
+                onChange={e => setTxRef(e.target.value)}
+                placeholder="e.g. TXN-984512 or receipt number"
+                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-accent focus:border-transparent transition-all"
+              />
+            </div>
+          ) : (
+            <>
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-1">Cardholder Name</label>
             <input 
@@ -127,6 +178,8 @@ export function PaymentModal({ challan, onClose, onSuccess }: PaymentModalProps)
               />
             </div>
           </div>
+            </>
+          )}
 
           <div className="pt-4 flex gap-3">
             <button 

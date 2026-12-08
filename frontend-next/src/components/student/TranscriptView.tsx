@@ -43,7 +43,7 @@ export default function TranscriptView() {
         <h1 className="text-4xl font-bold">Transcript</h1>
         <div className="flex items-center gap-4">
           <div className="text-sm text-gray-600">
-            Average CGPA: <span id="avgCgpa">{rows && rows.length ? averageCgpa(rows) : "N/A"}</span>
+            Overall Grade / GPA: <span id="avgCgpa">{rows && rows.length ? averageCgpa(rows) : "N/A"}</span>
           </div>
           <button
             onClick={downloadPdf}
@@ -57,7 +57,7 @@ export default function TranscriptView() {
       <div ref={containerRef} className="bg-white p-6 rounded-xl shadow-lg overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead>
-            <tr className="text-left" style={{ backgroundColor: "#fff0f2", color: "#e94560" }}>
+            <tr className="text-left" style={{ backgroundColor: "#f0fdfa", color: "#0d9488" }}>
               <th className="px-4 py-3">Course</th>
               <th className="px-4 py-3">Duration</th>
               <th className="px-4 py-3">Status</th>
@@ -77,7 +77,7 @@ export default function TranscriptView() {
                 return (
                   <tr key={i}>
                     <td className="px-4 py-3">{r.name || "Unknown Course"}</td>
-                    <td className="px-4 py-3">3</td>
+                    <td className="px-4 py-3">{r.duration || "—"}</td>
                     <td className="px-4 py-3">{status}</td>
                     <td className="px-4 py-3">{r.grade ? r.grade + cgpaStr : "N/A"}</td>
                   </tr>

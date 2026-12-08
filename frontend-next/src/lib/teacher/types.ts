@@ -3,8 +3,11 @@
 export interface TeacherCourse {
   course_id: number | string;
   course_name: string;
+  section_name?: string | null;
   description?: string | null;
   credit_hours?: number | null;
+  schedule?: string | null;
+  duration?: string | null;
   reviews_enabled?: number | boolean | string | null;
   reviews_window_start?: string | null;
   reviews_window_end?: string | null;

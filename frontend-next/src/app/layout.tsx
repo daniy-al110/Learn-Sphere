@@ -1,5 +1,12 @@
 import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
 import ToastViewport from "@/components/ui/ToastViewport";
 import ConfirmModalHost from "@/components/ui/ConfirmModalHost";
 import ThemeSync from "@/components/ui/ThemeSync";
@@ -9,10 +16,9 @@ import JsonLd from "@/components/seo/JsonLd";
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://learn-sphere-tra6.onrender.com";
 
 export const viewport: Viewport = {
-  themeColor: "#030712",
+  themeColor: "#18181b",
   width: "device-width",
   initialScale: 1,
-  colorScheme: "dark",
 };
 
 export const metadata: Metadata = {
@@ -98,7 +104,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning style={{ zoom: "0.9" } as React.CSSProperties}>
-      <body>
+      <body className={`${plusJakarta.className} bg-[#FAFAF9] text-[#18181B] dark:bg-[#09090B] dark:text-[#FAFAF9] antialiased`}>
         <JsonLd />
         <GlobalRouteProgress />
         {children}

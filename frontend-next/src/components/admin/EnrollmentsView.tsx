@@ -95,7 +95,7 @@ export default function EnrollmentsView() {
             <div className="pt-4 flex gap-3">
               <button type="submit" disabled={saving}
                 className={`bg-accent text-white hover:bg-accent-hover font-semibold py-2.5 px-8 rounded-lg transition cursor-pointer ${saving ? "opacity-75 cursor-not-allowed" : ""}`}
-                style={{ backgroundColor: "#e94560", width: "auto", display: "inline-block" }}>
+                style={{ backgroundColor: "#0d9488", width: "auto", display: "inline-block" }}>
                 <span>{saving ? <><SubmitSpinner />Saving...</> : "Enroll Student"}</span>
               </button>
               <button type="button" onClick={() => setAdding(false)} className="py-2.5 px-6 rounded-lg font-semibold border transition cursor-pointer"

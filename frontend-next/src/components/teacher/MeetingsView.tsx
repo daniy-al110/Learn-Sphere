@@ -1,5 +1,6 @@
 "use client";
-import { API_BASE_URL } from "@/lib/config";
+import { apiFetch, postJson } from "@/lib/api";
+import { useTeacherCourses } from "./TeacherCoursesProvider";
 
 import { useState, useEffect } from "react";
 import { toast } from "@/lib/toast-store";
@@ -24,6 +25,7 @@ interface Attendee {
 
 export default function MeetingsView() {
   const { session } = useSession();
+  const { courses } = useTeacherCourses();
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [loading, setLoading] = useState(true);
   
@@ -31,6 +33,7 @@ export default function MeetingsView() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [selectedCourseId, setSelectedCourseId] = useState("");
   const [meetingType, setMeetingType] = useState<"Online" | "Offline">("Online");
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
@@ -49,10 +52,9 @@ export default function MeetingsView() {
   async function fetchMeetings() {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/meetings?role=${session.role}&user_id=${session.userId}`);
-      const data = await res.json();
-      if (data.success) {
-        setMeetings(data.meetings);
+      const res = await apiFetch<{ success?: boolean; meetings?: Meeting[] }>(`/api/meetings?role=${session.role}&user_id=${session.userId}`);
+      if (res.body.success) {
+        setMeetings(res.body.meetings || []);
       }
     } catch (err) {
       console.error(err);
@@ -70,7 +72,7 @@ export default function MeetingsView() {
         const roomId = 'ls-class-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
         finalUrl = '/meeting/' + roomId;
       }
-      
+
       const payload = {
         title,
         description,
@@ -80,21 +82,16 @@ export default function MeetingsView() {
         start_time: startTime,
         end_time: endTime,
         location_or_url: finalUrl,
-        attendees: [] // you could optionally add student IDs here
+        course_id: selectedCourseId ? Number(selectedCourseId) : undefined,
+        attendees: []
       };
 
-      const res = await fetch(`${API_BASE_URL}/api/meetings`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (data.success) {
+      const res = await postJson<{ success?: boolean }>("/api/meetings", payload);
+      if (res.body.success) {
         toast.success("Meeting scheduled successfully");
         setIsModalOpen(false);
         fetchMeetings();
-        // Reset form
-        setTitle(""); setDescription(""); setStartTime(""); setEndTime(""); setLocationOrUrl("");
+        setTitle(""); setDescription(""); setStartTime(""); setEndTime(""); setLocationOrUrl(""); setSelectedCourseId("");
       } else {
         toast.error("Failed to schedule meeting");
       }
@@ -107,9 +104,8 @@ export default function MeetingsView() {
   async function handleDeleteMeeting(id: number) {
     if (!confirm("Delete this meeting?")) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/meetings/${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) {
+      const res = await apiFetch<{ success?: boolean }>(`/api/meetings/${id}`, { method: "DELETE" });
+      if (res.body.success) {
         toast.success("Meeting deleted");
         fetchMeetings();
       }
@@ -122,10 +118,9 @@ export default function MeetingsView() {
   async function openAttendees(meetingId: number) {
     setSelectedMeeting(meetingId);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/meetings/${meetingId}/attendees`);
-      const data = await res.json();
-      if (data.success) {
-        setAttendees(data.attendees);
+      const res = await apiFetch<{ success?: boolean; attendees?: Attendee[] }>(`/api/meetings/${meetingId}/attendees`);
+      if (res.body.success) {
+        setAttendees(res.body.attendees || []);
       }
     } catch (err) {
       console.error(err);
@@ -136,13 +131,12 @@ export default function MeetingsView() {
   async function updateAttendance(studentId: number, status: string) {
     if (!selectedMeeting) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/meetings/${selectedMeeting}/attendees/${studentId}`, {
+      const res = await apiFetch<{ success?: boolean }>(`/api/meetings/${selectedMeeting}/attendees/${studentId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status })
       });
-      const data = await res.json();
-      if (data.success) {
+      if (res.body.success) {
         toast.success("Attendance updated");
         setAttendees(prev => prev.map(a => a.student_id === studentId ? { ...a, status: status as any } : a));
       }
@@ -230,6 +224,17 @@ export default function MeetingsView() {
                 <label className="block text-sm font-medium mb-1">Description</label>
                 <textarea value={description} onChange={e => setDescription(e.target.value)} className="w-full border p-2 rounded rows-2" />
               </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Invite Course Students (Optional)</label>
+                <select value={selectedCourseId} onChange={e => setSelectedCourseId(e.target.value)} className="w-full border p-2 rounded bg-white">
+                  <option value="">No specific course (manual)</option>
+                  {courses.map(c => (
+                    <option key={String(c.course_id)} value={String(c.course_id)}>
+                      {c.course_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-1">Type</label>
@@ -244,6 +249,17 @@ export default function MeetingsView() {
                     <input required type="text" value={locationOrUrl} onChange={e => setLocationOrUrl(e.target.value)} className="w-full border p-2 rounded" placeholder="Room 101" />
                   </div>
                 )}
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Invite Course Students (Optional)</label>
+                <select value={selectedCourseId} onChange={e => setSelectedCourseId(e.target.value)} className="w-full border p-2 rounded bg-white">
+                  <option value="">No specific course (manual)</option>
+                  {courses.map(c => (
+                    <option key={String(c.course_id)} value={String(c.course_id)}>
+                      {c.course_name}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>

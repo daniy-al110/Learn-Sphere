@@ -20,13 +20,13 @@ html, body {
 }
 /* Same palette the dashboards passed to the Tailwind CDN (`tailwind.config = { ... }`). */
 @theme {
-  --color-primary: #e94560;
-  --color-secondary: #f91e63;
-  --color-accent: #e94560;
-  --color-accent-hover: #ff5c77;
-  --color-sidebar: #1a1a2e;
-  --color-card-bg: #f5f6fa;
-  --color-dark-table: #1a1a2e;
+  --color-primary: #0d9488;
+  --color-secondary: #0f766e;
+  --color-accent: #0d9488;
+  --color-accent-hover: #0f766e;
+  --color-sidebar: #18181b;
+  --color-card-bg: #fafaf9;
+  --color-dark-table: #18181b;
   
   /* Fallbacks for Tailwind v4 default oklch colors to prevent html2canvas "lab" parse errors */
   --color-white: #ffffff;
@@ -61,11 +61,10 @@ html, body {
    exactly like the element selectors lost to class utilities in the original page. */
 @layer base {
   :where(.admin-root) {
-    font-family: "Poppins", sans-serif;
-    color: #333;
+    color: #18181b;
   }
   :where(.admin-root) h1 {
-    color: #1a1a2e;
+    color: #18181b;
     margin-bottom: 15px;
   }
   :where(.admin-root) form {
@@ -86,15 +85,15 @@ html, body {
     border-radius: 4px;
   }
   :where(.admin-root) form button {
-    background-color: #e94560;
+    background-color: #0d9488;
     color: #fff;
     border: none;
     cursor: pointer;
     font-weight: bold;
-    transition: background 0.3s;
+    transition: background 0.2s;
   }
   :where(.admin-root) form button:hover {
-    background-color: #ff5c77;
+    background-color: #0f766e;
   }
   :where(.admin-root) table {
     width: 100%;
@@ -111,7 +110,7 @@ html, body {
     text-align: left;
   }
   :where(.admin-root) table th {
-    background-color: #1a1a2e;
+    background-color: #18181b;
     color: #fff;
   }
 }
@@ -154,7 +153,7 @@ html, body {
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
-    background: #e94560;
+    background: #0d9488;
     color: white;
     border: none;
     border-radius: 0.5rem;
@@ -164,7 +163,7 @@ html, body {
     transition: all 0.2s;
   }
   .remove-btn:hover {
-    background: #ff5c77;
+    background: #0f766e;
     transform: translateY(-2px);
   }
 }
@@ -188,7 +187,7 @@ html, body {
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(233, 69, 96, 0.6);
+  background: rgba(13, 148, 136, 0.6);
 }
 
 /* ───────────── Admin Dark Mode Overrides ───────────── */
@@ -199,32 +198,32 @@ html, body {
   color: #ffffff;
 }
 :where(.dark .admin-root) form {
-  background-color: #11162b;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+  background-color: #18181b;
+  border: 1px solid #27272a;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
 :where(.dark .admin-root) form input,
 :where(.dark .admin-root) form select {
-  background-color: #0c0f1d;
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.15);
+  background-color: #09090b;
+  color: #fafaf9;
+  border-color: #27272a;
 }
 :where(.dark .admin-root) table {
-  background-color: #11162b;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: #18181b;
+  border: 1px solid #27272a;
 }
 :where(.dark .admin-root) table th,
 :where(.dark .admin-root) table td {
-  border-color: rgba(255, 255, 255, 0.08);
+  border-color: #27272a;
 }
 :where(.dark .admin-root) table th {
-  background-color: #0b0e1b;
-  color: #ffffff;
+  background-color: #09090b;
+  color: #fafaf9;
 }
 :where(.dark .search-bar) {
-  background-color: #0c0f1d;
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.15);
+  background-color: #09090b;
+  color: #fafaf9;
+  border-color: #27272a;
 }
 
 /* ───────────── Hide Next.js Development Badge Overlay ───────────── */
@@ -246,97 +245,105 @@ nextjs-portal,
   border-radius: 9999px;
 }
 #sidebar nav::-webkit-scrollbar-thumb:hover {
-  background: #e94560;
+  background: #0d9488;
 }
 
 /* ───────────── Universal Dark Mode Polish for Dashboard Content ───────────── */
 .dark #mainContent .bg-white {
-  background-color: #11162b !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-  color: #f8fafc !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35) !important;
+  background-color: #18181b !important;
+  border-color: #27272a !important;
+  color: #fafaf9 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3) !important;
 }
 
 .dark #mainContent .bg-gray-50,
-.dark #mainContent .bg-slate-50 {
-  background-color: #0c1020 !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-  color: #e2e8f0 !important;
+.dark #mainContent .bg-slate-50,
+.dark #mainContent .bg-zinc-50 {
+  background-color: #09090b !important;
+  border-color: #27272a !important;
+  color: #e4e4e7 !important;
 }
 
 .dark #mainContent .bg-gray-100 {
-  background-color: #161c36 !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
-  color: #e2e8f0 !important;
+  background-color: #27272a !important;
+  border-color: #3f3f46 !important;
+  color: #e4e4e7 !important;
 }
 
 .dark #mainContent .text-gray-900,
 .dark #mainContent .text-slate-900,
+.dark #mainContent .text-zinc-900,
 .dark #mainContent h1,
 .dark #mainContent h2,
 .dark #mainContent h3,
 .dark #mainContent h4 {
-  color: #ffffff !important;
+  color: #fafaf9 !important;
 }
 
 .dark #mainContent .text-gray-800,
-.dark #mainContent .text-slate-800 {
-  color: #f1f5f9 !important;
+.dark #mainContent .text-slate-800,
+.dark #mainContent .text-zinc-800 {
+  color: #f4f4f5 !important;
 }
 
 .dark #mainContent .text-gray-700,
-.dark #mainContent .text-slate-700 {
-  color: #cbd5e1 !important;
+.dark #mainContent .text-slate-700,
+.dark #mainContent .text-zinc-700 {
+  color: #d4d4d8 !important;
 }
 
 .dark #mainContent .text-gray-600,
 .dark #mainContent .text-slate-600,
+.dark #mainContent .text-zinc-600,
 .dark #mainContent .text-gray-500,
-.dark #mainContent .text-slate-500 {
-  color: #94a3b8 !important;
+.dark #mainContent .text-slate-500,
+.dark #mainContent .text-zinc-500 {
+  color: #a1a1aa !important;
 }
 
 .dark #mainContent .border-gray-200,
 .dark #mainContent .border-gray-100,
 .dark #mainContent .border-slate-200,
-.dark #mainContent .border-slate-100 {
-  border-color: rgba(255, 255, 255, 0.08) !important;
+.dark #mainContent .border-slate-100,
+.dark #mainContent .border-zinc-200,
+.dark #mainContent .border-zinc-100 {
+  border-color: #27272a !important;
 }
 
 .dark #mainContent input,
 .dark #mainContent select,
 .dark #mainContent textarea {
-  background-color: #0c1020 !important;
-  color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.15) !important;
+  background-color: #09090b !important;
+  color: #fafaf9 !important;
+  border-color: #27272a !important;
 }
 
 .dark #mainContent input:focus,
 .dark #mainContent select:focus,
 .dark #mainContent textarea:focus {
-  border-color: #e94560 !important;
+  border-color: #0d9488 !important;
   outline: none !important;
 }
 
 .dark #mainContent select option {
-  background-color: #11162b !important;
-  color: #ffffff !important;
+  background-color: #18181b !important;
+  color: #fafaf9 !important;
 }
 
 .dark #mainContent table {
-  background-color: #11162b !important;
-  color: #e2e8f0 !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
+  background-color: #18181b !important;
+  color: #e4e4e7 !important;
+  border-color: #27272a !important;
 }
 
 .dark #mainContent table th {
-  background-color: #0b0e1b !important;
-  color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
+  background-color: #09090b !important;
+  color: #fafaf9 !important;
+  border-color: #27272a !important;
 }
 
 .dark #mainContent table td {
-  border-color: rgba(255, 255, 255, 0.06) !important;
+  border-color: #27272a !important;
 }
 
 .dark #mainContent table tr:hover {

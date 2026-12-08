@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { toast } from "@/lib/toast-store";
-import { API_BASE_URL } from "@/lib/config";
+import { apiFetch, postJson } from "@/lib/api";
+import { AddButton, BackButton, PLUS_ICON } from "./ui";
 
 interface Permission {
   permission_id: number;
@@ -25,6 +26,7 @@ export default function ConfigAdminView() {
   // New Role Form
   const [newRoleName, setNewRoleName] = useState("");
   const [newRoleDesc, setNewRoleDesc] = useState("");
+  const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -33,12 +35,12 @@ export default function ConfigAdminView() {
   async function fetchData() {
     setLoading(true);
     try {
-      const [resRoles, resPerms] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/super-admin/roles`).then(r => r.json()),
-        fetch(`${API_BASE_URL}/api/super-admin/permissions`).then(r => r.json())
+      const [rolesRes, permsRes] = await Promise.all([
+        apiFetch<any>("/api/super-admin/roles"),
+        apiFetch<any>("/api/super-admin/permissions")
       ]);
-      if (resRoles.success) setRoles(resRoles.roles);
-      if (resPerms.success) setPermissions(resPerms.permissions);
+      if (rolesRes.body?.success) setRoles(rolesRes.body.roles);
+      if (permsRes.body?.success) setPermissions(permsRes.body.permissions);
     } catch (err) {
       console.error(err);
       toast.error("Failed to load roles/permissions");
@@ -59,17 +61,16 @@ export default function ConfigAdminView() {
     }
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/super-admin/roles/${roleId}/permissions`, {
+      const { body: data } = await apiFetch<any>(`/api/super-admin/roles/${roleId}/permissions`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ permission_ids: newPermIds })
       });
-      const data = await res.json();
-      if (data.success) {
+      if (data?.success) {
         toast.success("Permissions updated");
         fetchData();
       } else {
-        toast.error(data.error || "Failed to update permissions");
+        toast.error(data?.error || "Failed to update permissions");
       }
     } catch (err) {
       console.error(err);
@@ -80,19 +81,15 @@ export default function ConfigAdminView() {
   async function handleAddRole() {
     if (!newRoleName.trim()) return toast.warning("Role name is required");
     try {
-      const res = await fetch(`${API_BASE_URL}/api/super-admin/roles`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role_name: newRoleName, description: newRoleDesc })
-      });
-      const data = await res.json();
-      if (data.success) {
+      const { body: data } = await postJson<any>("/api/super-admin/roles", { role_name: newRoleName, description: newRoleDesc });
+      if (data?.success) {
         toast.success("Role added successfully");
         setNewRoleName("");
         setNewRoleDesc("");
+        setShowForm(false);
         fetchData();
       } else {
-        toast.error(data.error || "Failed to add role");
+        toast.error(data?.error || "Failed to add role");
       }
     } catch (err) {
       console.error(err);
@@ -102,45 +99,67 @@ export default function ConfigAdminView() {
 
   if (loading) return <div className="p-6 text-center text-gray-500 animate-pulse">Loading Config...</div>;
 
-  return (
-    <div className="space-y-8 p-6 bg-white rounded-lg shadow-sm">
-      <h2 className="text-3xl font-bold mb-4">Configure Admin Roles</h2>
-
-      {/* Add New Role */}
-      <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
-        <h3 className="text-xl font-semibold mb-3">Add New Role</h3>
-        <div className="flex gap-4 items-end">
-          <div className="flex-1">
-            <label className="block text-sm font-medium mb-1">Role Name</label>
-            <input 
-              type="text" 
-              value={newRoleName} 
-              onChange={e => setNewRoleName(e.target.value)} 
-              className="w-full p-2 border rounded-sm"
-              placeholder="e.g. Content Admin"
-            />
-          </div>
-          <div className="flex-1">
-            <label className="block text-sm font-medium mb-1">Description (optional)</label>
-            <input 
-              type="text" 
-              value={newRoleDesc} 
-              onChange={e => setNewRoleDesc(e.target.value)} 
-              className="w-full p-2 border rounded-sm"
-              placeholder="Role description"
-            />
-          </div>
-          <button 
-            onClick={handleAddRole} 
-            className="bg-accent text-white px-6 py-2 rounded-sm hover:bg-accent-hover transition-colors"
-          >
-            Create Role
-          </button>
+  if (showForm) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-bold text-gray-800" style={{ marginBottom: 0 }}>Configure Admin Roles</h1>
+          <BackButton onClick={() => setShowForm(false)} />
         </div>
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 max-w-2xl">
+          <h3 className="text-xl font-semibold mb-4">Add New Role</h3>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Role Name</label>
+              <input
+                type="text"
+                value={newRoleName}
+                onChange={e => setNewRoleName(e.target.value)}
+                className="w-full p-2 border rounded-lg"
+                placeholder="e.g. Content Admin"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Description (optional)</label>
+              <input
+                type="text"
+                value={newRoleDesc}
+                onChange={e => setNewRoleDesc(e.target.value)}
+                className="w-full p-2 border rounded-lg"
+                placeholder="Role description"
+              />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleAddRole}
+                className="bg-accent text-white px-6 py-2 rounded-lg hover:bg-accent-hover transition-colors font-medium cursor-pointer"
+              >
+                Create Role
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="px-5 py-2 rounded-lg border border-gray-300 text-gray-600 font-medium hover:bg-gray-50 transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-bold text-gray-800" style={{ marginBottom: 0 }}>Configure Admin Roles</h1>
+        <AddButton onClick={() => setShowForm(true)}>{PLUS_ICON}Add New Role</AddButton>
       </div>
 
       {/* Roles & Permissions Grid */}
-      <div>
+      <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
         <h3 className="text-xl font-semibold mb-4">Role Permissions</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[600px]">

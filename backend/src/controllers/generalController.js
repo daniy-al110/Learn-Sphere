@@ -2,6 +2,7 @@ const { supabase, db, getAsync, runAsync, allAsync } = require('../config/db');
 const { computeOpenEnrollmentState, getCourseCreditHours, buildChallanNumber, parseChallanRow, validateTeacherIds, syncCourseTeachers, getOpenEnrollmentWindow, requireOpenEnrollmentWindow, getStudentFeeBreakdown, issueFeeChallan } = require('../utils/helpers');
 const bcrypt = require('bcryptjs');
 const emailService = require('../../emailService');
+const { resolveUserWorkspaceScope } = require('../utils/workspaces');
 
 exports.get_api_health = (req, res) => {
 
@@ -233,10 +234,18 @@ exports.get_api_open_enrollment_window = async (req, res) => {
 exports.get_api_schedule = async (req, res) => {
 
   try {
+    const reqRole = req.headers['x-user-role'];
+    const reqId = req.headers['x-user-id'];
+    const reqEmail = req.headers['x-user-email'];
+    let scope = null;
+    if (reqRole && (reqId || reqEmail)) {
+      scope = await resolveUserWorkspaceScope(reqRole, reqId, reqEmail);
+    }
+
     // 1. Fetch courses
     const { data: courses, error: err1 } = await supabase
       .from('courses')
-      .select('course_id, course_name, credit_hours, schedule, duration, teacher_id');
+      .select('course_id, course_name, section_name, credit_hours, schedule, duration, teacher_id');
 
     if (err1) throw err1;
 
@@ -247,20 +256,27 @@ exports.get_api_schedule = async (req, res) => {
 
     if (err2) throw err2;
 
+    const filteredCourses = (courses || []).filter(c => {
+      if (!scope || scope.isMaster) return true;
+      if (scope.courseIds && scope.courseIds.has(Number(c.course_id))) return true;
+      if (c.teacher_id && scope.teacherIds && scope.teacherIds.has(Number(c.teacher_id))) return true;
+      return false;
+    });
+
     // 3. Process data
-    const result = courses ? courses.map(c => {
+    const result = filteredCourses.map(c => {
       const teacher = teachers ? teachers.find(t => t.teacher_id === c.teacher_id) : null;
-      
+
       return {
         course_id: c.course_id,
-        course_name: c.course_name,
+        course_name: c.section_name ? `${c.course_name} (${c.section_name})` : c.course_name,
         credit_hours: getCourseCreditHours(c),
         schedule: c.schedule,
         duration: c.duration,
         teacher_id: c.teacher_id,
         teacher_name: teacher ? teacher.name : 'Unknown'
       };
-    }) : [];
+    });
 
     // Sort by course_name
     result.sort((x, y) => x.course_name.localeCompare(y.course_name));
@@ -443,6 +459,11 @@ exports.post_api_messages = async (req, res) => {
 exports.get_api_users = async (req, res) => {
 
   try {
+    const reqRole = req.headers['x-user-role'] || req.query.role || '';
+    const reqId = req.headers['x-user-id'] || req.query.userId || '';
+    const reqEmail = req.headers['x-user-email'] || req.query.email || '';
+    const scope = await resolveUserWorkspaceScope(reqRole, reqId, reqEmail);
+
     const [admins, teachers, students] = await Promise.all([
       supabase.from('admins').select('admin_id, name, email'),
       supabase.from('teachers').select('teacher_id, name, email'),
@@ -451,13 +472,13 @@ exports.get_api_users = async (req, res) => {
 
     const users = [];
     if (admins.data) {
-      admins.data.forEach(a => users.push({ user_key: 'admin_' + a.admin_id, name: a.name, email: a.email, role: 'Admin' }));
+      admins.data.filter(a => scope.isMaster || scope.adminIds.has(Number(a.admin_id))).forEach(a => users.push({ user_key: 'admin_' + a.admin_id, name: a.name, email: a.email, role: 'Admin' }));
     }
     if (teachers.data) {
-      teachers.data.forEach(t => users.push({ user_key: 'teacher_' + t.teacher_id, name: t.name, email: t.email, role: 'Teacher' }));
+      teachers.data.filter(t => scope.isMaster || scope.teacherIds.has(Number(t.teacher_id))).forEach(t => users.push({ user_key: 'teacher_' + t.teacher_id, name: t.name, email: t.email, role: 'Teacher' }));
     }
     if (students.data) {
-      students.data.forEach(s => users.push({ user_key: 'student_' + s.student_id, name: s.name, email: s.email, role: 'Student' }));
+      students.data.filter(s => scope.isMaster || scope.studentIds.has(Number(s.student_id))).forEach(s => users.push({ user_key: 'student_' + s.student_id, name: s.name, email: s.email, role: 'Student' }));
     }
 
     res.json({ success: true, users });

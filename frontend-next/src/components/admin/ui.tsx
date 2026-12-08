@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 
 export const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export const HEAD_BG: CSSProperties = { background: "linear-gradient(135deg, #1a1a2e, #16213e)" };
+export const HEAD_BG: CSSProperties = { background: "linear-gradient(135deg, #18181b, #16213e)" };
 export const TH = "px-6 py-3 border-b text-left text-sm font-semibold text-white";
 export const FIELD = "w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent";
 export const NO_MARGIN: CSSProperties = { marginBottom: 0 };
@@ -47,7 +47,7 @@ export function EmptyRow({ colSpan, text, icon }: { colSpan: number; text: strin
   );
 }
 
-export const rowClass = (i: number) => (i % 2 === 0 ? "bg-white hover:bg-pink-50 transition" : "bg-gray-50 hover:bg-pink-50 transition");
+export const rowClass = (i: number) => (i % 2 === 0 ? "bg-white dark:bg-[#18181B] hover:bg-teal-50 dark:hover:bg-zinc-800/60 transition" : "bg-gray-50 dark:bg-zinc-900/60 hover:bg-teal-50 dark:hover:bg-zinc-800/60 transition");
 
 export function Chips({ items, bg, color, border }: { items?: { course_name?: string, section_name?: string }[]; bg: string; color: string; border: string }) {
   if (!items || !items.length) return <span className="text-sm text-gray-400">No courses</span>;
@@ -70,12 +70,17 @@ export function Avatar({ letter, bg }: { letter: string; bg: string }) {
   );
 }
 
-export function AddButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+export function AddButton({ onClick, children, disabled = false, title }: { onClick: () => void; children: ReactNode; disabled?: boolean; title?: string }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="flex items-center gap-2 bg-accent hover:bg-accent-hover text-white font-semibold py-2 px-4 rounded-lg shadow-xs transition cursor-pointer"
-      style={{ backgroundColor: "#e94560" }}
+      disabled={disabled}
+      title={title}
+      className={`flex items-center gap-2 font-semibold py-2 px-4 rounded-lg shadow-xs transition ${
+        disabled ? "bg-zinc-400 text-white opacity-60 cursor-not-allowed" : "bg-accent hover:bg-accent-hover text-white cursor-pointer"
+      }`}
+      style={disabled ? undefined : { backgroundColor: "#0d9488" }}
     >
       {children}
     </button>
@@ -93,7 +98,7 @@ export function BackButton({ onClick }: { onClick: () => void }) {
     <button
       onClick={onClick}
       className="flex items-center gap-2 font-semibold py-2 px-4 rounded-lg shadow-xs transition cursor-pointer"
-      style={{ background: "none", border: "1px solid #e94560", color: "#e94560" }}
+      style={{ background: "none", border: "1px solid #0d9488", color: "#0d9488" }}
     >
       ← Back to List
     </button>

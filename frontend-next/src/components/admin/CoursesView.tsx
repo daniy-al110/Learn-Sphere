@@ -151,6 +151,7 @@ export default function CoursesView() {
     }
   }
 
+  const { sectionsEnabled, degreesEnabled } = getActivePlanConfig();
   if (form) {
     const toggleTeacher = (id: number, on: boolean) =>
       setForm({ ...form, teacherIds: on ? [...form.teacherIds, id] : form.teacherIds.filter((x) => x !== id) });
@@ -168,7 +169,7 @@ export default function CoursesView() {
               <input type="text" required placeholder="e.g. Intro to Node.js" value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })} className={FIELD} style={NO_MARGIN} />
             </div>
-            {!form.id ? (
+            {sectionsEnabled && (!form.id ? (
               <div>
                 <label className="block text-gray-700 text-sm font-semibold mb-2">Semester (1-8) *</label>
                 <input type="number" min={1} max={8} step={1} required placeholder="e.g. 3" value={form.semester}
@@ -180,7 +181,7 @@ export default function CoursesView() {
                 <label className="block text-gray-700 text-sm font-semibold mb-2">Section</label>
                 <input type="text" readOnly disabled value={form.section || "N/A"} className={FIELD} style={NO_MARGIN} />
               </div>
-            )}
+            ))}
             <div>
               <label className="block text-gray-700 text-sm font-semibold mb-2">Description *</label>
               <textarea rows={4} required placeholder="Brief description of the course..." value={form.desc}
@@ -205,25 +206,27 @@ export default function CoursesView() {
               <input type="text" placeholder="General" value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })} className={FIELD} style={NO_MARGIN} />
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label className="block text-gray-700 text-sm font-semibold mb-2">Degree Program *</label>
-                <select value={form.degree_program} onChange={(e) => setForm({ ...form, degree_program: e.target.value })} className={FIELD} style={NO_MARGIN}>
-                  <option value="BS">BS</option>
-                  <option value="MS">MS</option>
-                  <option value="PhD">PhD</option>
-                </select>
+            {degreesEnabled && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-gray-700 text-sm font-semibold mb-2">Degree Program *</label>
+                  <select value={form.degree_program} onChange={(e) => setForm({ ...form, degree_program: e.target.value })} className={FIELD} style={NO_MARGIN}>
+                    <option value="BS">BS</option>
+                    <option value="MS">MS</option>
+                    <option value="PhD">PhD</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-gray-700 text-sm font-semibold mb-2">Department *</label>
+                  <select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={FIELD} style={NO_MARGIN}>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="Software Engineering">Software Engineering</option>
+                    <option value="Electrical Engineering">Electrical Engineering</option>
+                    <option value="Business Administration">Business Administration</option>
+                  </select>
+                </div>
               </div>
-              <div>
-                <label className="block text-gray-700 text-sm font-semibold mb-2">Department *</label>
-                <select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={FIELD} style={NO_MARGIN}>
-                  <option value="Computer Science">Computer Science</option>
-                  <option value="Software Engineering">Software Engineering</option>
-                  <option value="Electrical Engineering">Electrical Engineering</option>
-                  <option value="Business Administration">Business Administration</option>
-                </select>
-              </div>
-            </div>
+            )}
             <div>
               <label className="block text-gray-700 text-sm font-semibold mb-2">Prerequisite Course</label>
               <select 
@@ -240,7 +243,7 @@ export default function CoursesView() {
             <div className="pt-4">
               <button type="submit" disabled={saving}
                 className={`bg-accent text-white hover:bg-accent-hover font-semibold py-2 px-6 rounded-lg transition cursor-pointer ${saving ? "opacity-75 cursor-not-allowed" : ""}`}
-                style={{ backgroundColor: "#e94560", width: "auto" }}>
+                style={{ backgroundColor: "#0d9488", width: "auto" }}>
                 <span>{saving ? <><SubmitSpinner />Saving...</> : "Save Course"}</span>
               </button>
             </div>
@@ -250,16 +253,24 @@ export default function CoursesView() {
     );
   }
 
+  const courseLimitReached = courses.data.length >= getActivePlanConfig().maxCourses;
+
   return (
     <div id="courses">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold text-gray-800" style={NO_MARGIN}>Courses Management</h1>
-        <AddButton onClick={() => setForm(BLANK)}>+ Add New Course</AddButton>
+        <AddButton
+          disabled={courseLimitReached}
+          title={courseLimitReached ? "Course limit reached for your current plan. Upgrade at /admin/plan." : undefined}
+          onClick={() => setForm(BLANK)}
+        >
+          {courseLimitReached ? "Course Limit Reached" : "+ Add New Course"}
+        </AddButton>
       </div>
 
       <div className="bg-white rounded-xl shadow-md border border-gray-100 p-6">
         <h2 className="text-xl font-bold text-gray-800 mb-4">Active Courses Catalog</h2>
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
+        <div className={`grid grid-cols-1 ${degreesEnabled ? "md:grid-cols-5" : "md:grid-cols-3"} gap-4 mb-6`}>
           <div>
             <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Title</label>
             <input type="text" value={titleQ} onChange={(e) => setTitleQ(e.target.value)} placeholder="Search by course title..."
@@ -283,25 +294,29 @@ export default function CoursesView() {
               {categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
-          <div>
-            <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Degree</label>
-            <select value={degreeQ} onChange={(e) => setDegreeQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
-              <option value="">All Degrees</option>
-              <option value="BS">BS</option>
-              <option value="MS">MS</option>
-              <option value="PhD">PhD</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Dept</label>
-            <select value={deptQ} onChange={(e) => setDeptQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
-              <option value="">All Departments</option>
-              <option value="Computer Science">Computer Science</option>
-              <option value="Software Engineering">Software Engineering</option>
-              <option value="Electrical Engineering">Electrical Engineering</option>
-              <option value="Business Administration">Business Administration</option>
-            </select>
-          </div>
+          {degreesEnabled && (
+            <>
+              <div>
+                <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Degree</label>
+                <select value={degreeQ} onChange={(e) => setDegreeQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
+                  <option value="">All Degrees</option>
+                  <option value="BS">BS</option>
+                  <option value="MS">MS</option>
+                  <option value="PhD">PhD</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Dept</label>
+                <select value={deptQ} onChange={(e) => setDeptQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
+                  <option value="">All Departments</option>
+                  <option value="Computer Science">Computer Science</option>
+                  <option value="Software Engineering">Software Engineering</option>
+                  <option value="Electrical Engineering">Electrical Engineering</option>
+                  <option value="Business Administration">Business Administration</option>
+                </select>
+              </div>
+            </>
+          )}
         </div>
 
         <table id="courseTable" className="min-w-full">
@@ -335,7 +350,7 @@ export default function CoursesView() {
                     <td className="px-6 py-4 text-sm text-gray-600">{c.category || "General"}</td>
                     <td className="px-6 py-4 text-sm text-gray-600">{c.teacher_name || "Unassigned"}</td>
                     <td className="px-6 py-4 text-sm space-x-4">
-                      <button onClick={() => setSharingCourse({ id: c.course_id, name: c.course_name })} className="text-pink-600 hover:text-pink-900 font-bold hover:underline cursor-pointer" style={LINK_BTN}>🔗 Share</button>
+                      <button onClick={() => setSharingCourse({ id: c.course_id, name: c.course_name })} className="text-teal-600 hover:text-teal-900 font-bold hover:underline cursor-pointer" style={LINK_BTN}>🔗 Share</button>
                       <button onClick={() => edit(c)} className="text-blue-600 hover:text-blue-900 font-bold hover:underline cursor-pointer" style={LINK_BTN}>Edit</button>
                       <button onClick={() => remove(c.course_id)} className="text-red-600 hover:text-red-900 font-bold hover:underline cursor-pointer" style={LINK_BTN}>🗑️ Remove</button>
                     </td>

@@ -9,7 +9,7 @@ import {
   enrollStudent, fetchAllCourses, fetchMyAdminEnrollments, fetchOpenEnrollmentWindow,
 } from "@/lib/student/api";
 import { filterCourses, formatPkDisplay } from "@/lib/student/helpers";
-import { API_BASE_URL } from "@/lib/config";
+import { apiFetch } from "@/lib/api";
 import type { Course, OpenEnrollmentWindow } from "@/lib/student/types";
 import { toast } from "@/lib/toast-store";
 
@@ -24,9 +24,9 @@ interface CatalogData {
 async function loadCatalog(studentId: string) {
   const [enrollments, windowRes] = await Promise.all([
     fetchMyAdminEnrollments(studentId).catch(() => null),
-    fetch(`${API_BASE_URL}/api/student/${studentId}/registration-window`).then(r => r.json()).catch(() => null)
+    apiFetch<{ eligible?: boolean; reason?: string; window?: unknown; degree_program?: string; isLateRegistration?: boolean }>(`/api/student/${studentId}/registration-window`).then(r => r.body).catch(() => null)
   ]);
-  const courses = await fetchAllCourses().catch(() => null);
+  const courses = await fetchAllCourses(studentId).catch(() => null);
   
   return { 
     windowInfo: windowRes || { eligible: false, reason: "Could not fetch registration window" },
@@ -82,10 +82,10 @@ function Skeletons() {
     <>
       {[0, 1, 2].map((i) => (
         <div key={i} className="bg-white rounded-xl overflow-hidden shadow-lg border border-gray-100 p-6 space-y-4 animate-pulse">
-          <div className="h-40 bg-slate-200 rounded-lg w-full" />
-          <div className="h-6 bg-slate-200 rounded w-3/4" />
-          <div className="h-4 bg-slate-200 rounded w-1/2" />
-          <div className="h-10 bg-slate-200 rounded w-1/3 mt-4" />
+          <div className="h-40 bg-zinc-200 rounded-lg w-full" />
+          <div className="h-6 bg-zinc-200 rounded w-3/4" />
+          <div className="h-4 bg-zinc-200 rounded w-1/2" />
+          <div className="h-10 bg-zinc-200 rounded w-1/3 mt-4" />
         </div>
       ))}
     </>
@@ -170,7 +170,7 @@ export default function CoursesView() {
             <img src={courseImage(course.course_name)} alt="Course cover" className="w-full h-44 object-cover" />
             <div className="p-6">
               <div className="flex justify-between items-center mb-3">
-                <span className="text-xs px-2.5 py-1 rounded-full font-semibold uppercase" style={{ color: "#e94560", backgroundColor: "#fff0f2" }}>
+                <span className="text-xs px-2.5 py-1 rounded-full font-semibold uppercase" style={{ color: "#0d9488", backgroundColor: "#f0fdfa" }}>
                   ID: {course.course_id}
                 </span>
                 <span className="text-gray-500 text-xs flex items-center">

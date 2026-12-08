@@ -12,6 +12,7 @@ import { addEnrollment, removeEnrollment, removeStudent, saveStudent } from "@/l
 import type { AdminStudent } from "@/lib/admin/types";
 import { confirmDialog, toast } from "@/lib/toast-store";
 import { getActivePlanConfig } from "@/lib/plans";
+import { postJson } from "@/lib/api";
 
 interface FormState {
   id: string; // "" => adding
@@ -19,8 +20,10 @@ interface FormState {
   email: string;
   degree_program: string;
   department: string;
+  inviteMode?: boolean;
+  course_id?: string;
 }
-const BLANK: FormState = { id: "", name: "", email: "", degree_program: "BS", department: "Computer Science" };
+const BLANK: FormState = { id: "", name: "", email: "", degree_program: "BS", department: "Computer Science", inviteMode: false, course_id: "" };
 
 export default function StudentsView() {
   const { students, courses } = useAdminData();
@@ -69,6 +72,26 @@ export default function StudentsView() {
     const body = { name: form.name.trim(), personalEmail: form.email.trim().toLowerCase(), degree_program: form.degree_program, department: form.department, ...(editing ? { student_id: Number(form.id) } : {}) };
     setSaving(true);
     try {
+      if (!editing && form.inviteMode) {
+        const { ok, body: data } = await postJson<any>("/api/admin/invite-student", {
+          name: form.name.trim(),
+          personalEmail: form.email.trim().toLowerCase(),
+          course_id: form.course_id ? Number(form.course_id) : undefined,
+          degree_program: form.degree_program,
+          department: form.department,
+        });
+        if (!ok || !data.success) {
+          throw new Error(data.error || "Failed to send invitation");
+        }
+        toast.success(
+          data.emailSent
+            ? `Invitation email sent to ${form.email.trim()}!`
+            : `Invitation link generated: ${data.invitationLink}`
+        );
+        setForm(null);
+        return;
+      }
+
       await saveStudent(body);
       students.reload();
       setForm(null);
@@ -91,6 +114,7 @@ export default function StudentsView() {
     }
   }
 
+  const { degreesEnabled } = getActivePlanConfig();
   const SEARCH_BOX = (
     <div className="mb-5 flex flex-col md:flex-row gap-4">
       <div className="flex-1">
@@ -100,25 +124,29 @@ export default function StudentsView() {
           className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}
         />
       </div>
-      <div className="flex-1">
-        <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Degree</label>
-        <select value={degreeQ} onChange={(e) => setDegreeQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
-          <option value="">All Degrees</option>
-          <option value="BS">BS</option>
-          <option value="MS">MS</option>
-          <option value="PhD">PhD</option>
-        </select>
-      </div>
-      <div className="flex-1">
-        <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Department</label>
-        <select value={deptQ} onChange={(e) => setDeptQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
-          <option value="">All Departments</option>
-          <option value="Computer Science">Computer Science</option>
-          <option value="Software Engineering">Software Engineering</option>
-          <option value="Electrical Engineering">Electrical Engineering</option>
-          <option value="Business Administration">Business Administration</option>
-        </select>
-      </div>
+      {degreesEnabled && (
+        <>
+          <div className="flex-1">
+            <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Degree</label>
+            <select value={degreeQ} onChange={(e) => setDegreeQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
+              <option value="">All Degrees</option>
+              <option value="BS">BS</option>
+              <option value="MS">MS</option>
+              <option value="PhD">PhD</option>
+            </select>
+          </div>
+          <div className="flex-1">
+            <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Department</label>
+            <select value={deptQ} onChange={(e) => setDeptQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
+              <option value="">All Departments</option>
+              <option value="Computer Science">Computer Science</option>
+              <option value="Software Engineering">Software Engineering</option>
+              <option value="Electrical Engineering">Electrical Engineering</option>
+              <option value="Business Administration">Business Administration</option>
+            </select>
+          </div>
+        </>
+      )}
     </div>
   );
 
@@ -131,8 +159,30 @@ export default function StudentsView() {
           <BackButton onClick={() => setForm(null)} />
         </div>
         <div className="bg-white rounded-xl shadow-md border border-gray-100 p-8 max-w-2xl">
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">{editing ? "Edit Student Details" : "Add New Student"}</h2>
-          <p className="text-sm text-gray-500 mb-6">Credentials will be auto-generated and emailed to the personal address.</p>
+          <h2 className="text-2xl font-bold text-gray-800 mb-2">{editing ? "Edit Student Details" : form.inviteMode ? "Invite Student via Email" : "Add New Student"}</h2>
+          <p className="text-sm text-gray-500 mb-4">
+            {form.inviteMode
+              ? "Send a secure registration link so the student can set their own password and join."
+              : "Credentials will be auto-generated and emailed to the personal address."}
+          </p>
+          {!editing && (
+            <div className="flex gap-2 mb-6">
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, inviteMode: false })}
+                className={`px-4 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${!form.inviteMode ? "bg-teal-600 text-white border-teal-600" : "bg-white text-gray-600 border-gray-200"}`}
+              >
+                Direct Add (Temp Password)
+              </button>
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, inviteMode: true })}
+                className={`px-4 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${form.inviteMode ? "bg-teal-600 text-white border-teal-600" : "bg-white text-gray-600 border-gray-200"}`}
+              >
+                Send Invitation Email (/register)
+              </button>
+            </div>
+          )}
           <form onSubmit={submit} className="space-y-5" style={{ boxShadow: "none", padding: 0, marginBottom: 0 }}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
@@ -146,27 +196,47 @@ export default function StudentsView() {
                   onChange={(e) => setForm({ ...form, email: e.target.value })} className={FIELD} style={NO_MARGIN} />
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {degreesEnabled && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-gray-700 text-sm font-semibold mb-2">Degree Program *</label>
+                  <select value={form.degree_program} onChange={(e) => setForm({ ...form, degree_program: e.target.value })} className={FIELD} style={NO_MARGIN}>
+                    <option value="BS">BS</option>
+                    <option value="MS">MS</option>
+                    <option value="PhD">PhD</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-gray-700 text-sm font-semibold mb-2">Department *</label>
+                  <select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={FIELD} style={NO_MARGIN}>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="Software Engineering">Software Engineering</option>
+                    <option value="Electrical Engineering">Electrical Engineering</option>
+                    <option value="Business Administration">Business Administration</option>
+                  </select>
+                </div>
+              </div>
+            )}
+            {!editing && form.inviteMode && (
               <div>
-                <label className="block text-gray-700 text-sm font-semibold mb-2">Degree Program *</label>
-                <select value={form.degree_program} onChange={(e) => setForm({ ...form, degree_program: e.target.value })} className={FIELD} style={NO_MARGIN}>
-                  <option value="BS">BS</option>
-                  <option value="MS">MS</option>
-                  <option value="PhD">PhD</option>
+                <label className="block text-gray-700 text-sm font-semibold mb-2">Enroll in Course (Optional)</label>
+                <select
+                  value={form.course_id || ""}
+                  onChange={(e) => setForm({ ...form, course_id: e.target.value })}
+                  className={FIELD}
+                  style={NO_MARGIN}
+                >
+                  <option value="">No specific course (general invite)</option>
+                  {courses.data.map((c) => (
+                    <option key={c.course_id} value={String(c.course_id)}>
+                      {c.course_name}
+                    </option>
+                  ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-gray-700 text-sm font-semibold mb-2">Department *</label>
-                <select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={FIELD} style={NO_MARGIN}>
-                  <option value="Computer Science">Computer Science</option>
-                  <option value="Software Engineering">Software Engineering</option>
-                  <option value="Electrical Engineering">Electrical Engineering</option>
-                  <option value="Business Administration">Business Administration</option>
-                </select>
-              </div>
-            </div>
-            <div className="rounded-lg p-4 flex items-start gap-3" style={{ backgroundColor: "#fff0f2", border: "1px solid #fcd0d7" }}>
-              <div className="text-sm" style={{ color: "#c62a47" }}>
+            )}
+            <div className="rounded-lg p-4 flex items-start gap-3" style={{ backgroundColor: "#f0fdfa", border: "1px solid #99f6e4" }}>
+              <div className="text-sm" style={{ color: "#0f766e" }}>
                 <p className="font-semibold mb-1">Auto-Generated Credentials</p>
                 <p>An institutional email (e.g. <code>name456@student.lms.edu</code>) and a secure temporary password will be auto-created and sent to the personal email above.</p>
               </div>
@@ -174,7 +244,7 @@ export default function StudentsView() {
             <div className="pt-2 flex gap-3">
               <button type="submit" disabled={saving}
                 className={`bg-accent text-white hover:bg-accent-hover font-semibold py-2.5 px-8 rounded-lg transition cursor-pointer ${saving ? "opacity-75 cursor-not-allowed" : ""}`}
-                style={{ backgroundColor: "#e94560", width: "auto", display: "inline-block" }}>
+                style={{ backgroundColor: "#0d9488", width: "auto", display: "inline-block" }}>
                 <span>{saving ? <><SubmitSpinner />Saving...</> : editing ? "Save Changes" : "Add Student"}</span>
               </button>
               <button type="button" onClick={() => setForm(null)} className="py-2.5 px-6 rounded-lg font-semibold border transition cursor-pointer"
@@ -189,11 +259,19 @@ export default function StudentsView() {
     );
   }
 
+  const studentLimitReached = students.data.length >= getActivePlanConfig().maxStudents;
+
   return (
     <div id="students">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold text-gray-800" style={NO_MARGIN}>Students Management</h1>
-        <AddButton onClick={() => setForm(BLANK)}>{PLUS_ICON}Add New Student</AddButton>
+        <AddButton
+          disabled={studentLimitReached}
+          title={studentLimitReached ? "Student limit reached for your current plan. Upgrade at /admin/plan." : undefined}
+          onClick={() => setForm(BLANK)}
+        >
+          {studentLimitReached ? "Student Limit Reached" : <>{PLUS_ICON}Add New Student</>}
+        </AddButton>
       </div>
       <div className="bg-white rounded-xl shadow-md border border-gray-100 p-6">
         <h2 className="text-xl font-bold text-gray-800 mb-4">All Students</h2>
@@ -218,7 +296,7 @@ export default function StudentsView() {
                     <td className="px-6 py-3 text-sm font-semibold text-gray-500">#{s.student_id}</td>
                     <td className="px-6 py-3 text-sm font-bold text-gray-800">
                       <div className="flex items-center gap-2">
-                        <Avatar letter={(s.name || "S").charAt(0)} bg="#e94560" />
+                        <Avatar letter={(s.name || "S").charAt(0)} bg="#0d9488" />
                         {s.name || "-"}
                       </div>
                     </td>

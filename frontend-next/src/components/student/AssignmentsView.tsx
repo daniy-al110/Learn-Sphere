@@ -59,7 +59,7 @@ function AssignmentCard({ a, studentId, onSubmitted }: { a: Assignment; studentI
     <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-100 transition-all hover:shadow-md">
       <div className="flex justify-between items-start mb-4">
         <div className="space-y-2">
-          <span className="inline-block px-2.5 py-1 rounded-full text-xs font-bold bg-pink-50 text-accent">{a.course_name}</span>
+          <span className="inline-block px-2.5 py-1 rounded-full text-xs font-bold bg-teal-50 text-accent">{a.course_name}</span>
           <h3 className="text-xl font-bold text-gray-800">{a.title}</h3>
           <p className="text-gray-600 text-sm">{a.description || "No description provided."}</p>
           <div className="flex flex-wrap items-center gap-4 text-xs text-gray-500 pt-2">
@@ -92,7 +92,7 @@ function AssignmentCard({ a, studentId, onSubmitted }: { a: Assignment; studentI
                   ref={fileRef}
                   type="file"
                   accept=".pdf"
-                  className="block w-48 text-xs text-gray-500 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-pink-50 file:text-accent hover:file:bg-pink-100"
+                  className="block w-48 text-xs text-gray-500 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-accent hover:file:bg-teal-100"
                 />
                 <button
                   onClick={submit}

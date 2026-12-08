@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 const Spin = () => (
-  <span className="inline-block w-6 h-6 border-2 border-slate-300 dark:border-slate-700 border-t-pink-500 rounded-full animate-spin" />
+  <span className="inline-block w-6 h-6 border-2 border-zinc-300 dark:border-slate-700 border-t-teal-500 rounded-full animate-spin" />
 );
 
 function Widget(props: {
@@ -30,16 +30,16 @@ function Widget(props: {
 }) {
   const inner = (
     <div
-      className={`group relative bg-white dark:bg-slate-900/80 rounded-2xl shadow-sm dark:shadow-[0_10px_30px_rgba(0,0,0,0.4)] border border-gray-100 dark:border-white/10 p-6 flex flex-col justify-between hover:shadow-lg dark:hover:border-pink-500/30 transition-all duration-300 hover:-translate-y-1 h-full ${
+      className={`group relative bg-white dark:bg-[#18181B]/80 rounded-2xl shadow-sm dark:shadow-[0_10px_30px_rgba(0,0,0,0.4)] border border-gray-100 dark:border-white/10 p-6 flex flex-col justify-between hover:shadow-lg dark:hover:border-teal-500/30 transition-all duration-300 hover:-translate-y-1 h-full ${
         props.href ? "cursor-pointer" : ""
       }`}
     >
       <div className="flex justify-between items-start mb-4">
         <div>
-          <p className="text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-1.5">
+          <p className="text-zinc-500 dark:text-zinc-400 text-xs font-bold uppercase tracking-wider mb-1.5">
             {props.label}
           </p>
-          <h3 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+          <h3 className="text-3xl font-black text-[#18181B] dark:text-white tracking-tight">
             {props.value}
           </h3>
         </div>
@@ -82,24 +82,24 @@ export default function DashboardView() {
   return (
     <div id="dashboard" className="w-full lg:max-w-6xl lg:mx-auto space-y-8">
       {/* Welcome Banner */}
-      <div className="relative rounded-3xl bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-pink-500/10 border border-indigo-500/20 p-6 sm:p-8 backdrop-blur-xl overflow-hidden">
+      <div className="relative rounded-3xl bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-teal-500/10 border border-indigo-500/20 p-6 sm:p-8 backdrop-blur-xl overflow-hidden">
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-56 h-56 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-500 dark:text-indigo-400 text-xs font-bold tracking-wide mb-2.5">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Faculty Studio & Course Operations</span>
+              <span>Teacher Portal &amp; Course Operations</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-black text-[#18181B] dark:text-white tracking-tight">
               Welcome back,{" "}
-              <span className="bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-indigo-500 via-purple-500 to-teal-500 bg-clip-text text-transparent">
                 {name}
               </span>
               ! 👋
             </h1>
-            <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base mt-1.5">
-              Here is an overview of your active teaching sections and grading ledger.
+            <p className="text-zinc-600 dark:text-zinc-400 text-sm sm:text-base mt-1.5">
+              Here is an overview of your active classes and grading ledger.
             </p>
           </div>
 
@@ -116,13 +116,13 @@ export default function DashboardView() {
       </div>
 
       {noCourses ? (
-        <div className="bg-white dark:bg-slate-900/80 rounded-3xl shadow-md border-2 border-dashed border-gray-200 dark:border-white/10 p-12 text-center">
+        <div className="bg-white dark:bg-[#18181B]/80 rounded-3xl shadow-md border-2 border-dashed border-gray-200 dark:border-white/10 p-12 text-center">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-indigo-500/10 text-indigo-500 mb-4">
             <BookOpen className="w-8 h-8" />
           </div>
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No Courses Assigned Yet</h3>
-          <p className="text-slate-600 dark:text-slate-400 text-sm max-w-md mx-auto mb-6">
-            You haven&apos;t been assigned any teaching sections yet. Contact your department administrator to configure course allocations.
+          <h3 className="text-xl font-bold text-[#18181B] dark:text-white mb-2">No Courses Assigned Yet</h3>
+          <p className="text-zinc-600 dark:text-zinc-400 text-sm max-w-md mx-auto mb-6">
+            You haven&apos;t been assigned any classes yet. Contact your workspace administrator to configure course allocations.
           </p>
           <Link
             href="/teacher/courses"
@@ -155,7 +155,7 @@ export default function DashboardView() {
               iconGradient="from-emerald-500 to-teal-600"
               footer={
                 <span className="text-emerald-500 dark:text-emerald-400 text-xs font-bold flex items-center">
-                  <span>Across all sections</span>
+                  <span>Across all classes</span>
                 </span>
               }
             />
@@ -186,8 +186,8 @@ export default function DashboardView() {
           </div>
 
           {/* Quick Actions Panel */}
-          <div className="bg-white dark:bg-slate-900/80 rounded-2xl shadow-sm dark:shadow-[0_10px_30px_rgba(0,0,0,0.4)] border border-gray-100 dark:border-white/10 p-6 sm:p-7">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-5 flex items-center gap-2">
+          <div className="bg-white dark:bg-[#18181B]/80 rounded-2xl shadow-sm dark:shadow-[0_10px_30px_rgba(0,0,0,0.4)] border border-gray-100 dark:border-white/10 p-6 sm:p-7">
+            <h2 className="text-lg font-bold text-[#18181B] dark:text-white mb-5 flex items-center gap-2">
               <Zap className="w-5 h-5 text-indigo-500" />
               <span>Teaching Workflows</span>
             </h2>
@@ -196,10 +196,10 @@ export default function DashboardView() {
                 <Link
                   key={q.href}
                   href={q.href}
-                  className="bg-slate-50 dark:bg-slate-800/60 hover:bg-gradient-to-r hover:from-indigo-500 hover:to-purple-600 hover:text-white text-slate-700 dark:text-slate-300 p-4 rounded-xl border border-slate-200 dark:border-white/5 font-semibold text-xs transition-all flex flex-col justify-between group shadow-2xs min-h-[90px]"
+                  className="bg-[#FAFAF9] dark:bg-zinc-800/60 hover:bg-gradient-to-r hover:from-indigo-500 hover:to-purple-600 hover:text-white text-zinc-700 dark:text-zinc-300 p-4 rounded-xl border border-zinc-200 dark:border-white/5 font-semibold text-xs transition-all flex flex-col justify-between group shadow-2xs min-h-[90px]"
                 >
                   <span className="text-sm font-bold">{q.label}</span>
-                  <div className="flex items-center justify-between text-xs text-slate-400 group-hover:text-white pt-2">
+                  <div className="flex items-center justify-between text-xs text-zinc-400 group-hover:text-white pt-2">
                     <span>Execute</span>
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </div>

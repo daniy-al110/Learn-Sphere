@@ -125,44 +125,40 @@ function JoinClassContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0b0e17] text-white flex flex-col justify-center items-center p-4 relative overflow-hidden">
-      {/* Ambient background glows */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[500px] bg-pink-600/15 rounded-full blur-[150px] pointer-events-none" />
-      <div className="absolute bottom-10 right-10 w-[400px] h-[400px] bg-indigo-600/10 rounded-full blur-[140px] pointer-events-none" />
-
+    <div className="min-h-screen bg-[#FAFAF9] text-[#18181B] dark:bg-[#09090B] dark:text-[#FAFAF9] flex flex-col justify-center items-center p-4">
       {/* Brand header */}
-      <div className="mb-8 text-center relative z-10">
+      <div className="mb-8 text-center">
         <Link href="/" className="inline-flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-600 flex items-center justify-center shadow-lg shadow-pink-500/30">
+          <div className="w-9 h-9 rounded-lg bg-teal-600 flex items-center justify-center">
             <GraduationCap className="w-5 h-5 text-white" />
           </div>
-          <span className="text-2xl font-black text-white tracking-tight">LearnSphere</span>
+          <span className="text-2xl font-extrabold text-[#18181B] dark:text-[#FAFAF9] tracking-tight">LearnSphere</span>
         </Link>
       </div>
 
-      <div className="w-full max-w-md rounded-3xl bg-slate-900/90 border border-white/15 p-7 sm:p-8 backdrop-blur-2xl shadow-2xl relative z-10">
+      <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 p-7 sm:p-8 shadow-sm">
         {verifying ? (
           <div className="py-16 text-center space-y-4">
-            <Loader2 className="w-8 h-8 text-pink-500 animate-spin mx-auto" />
-            <p className="text-sm font-semibold text-slate-300">Verifying secure class token...</p>
-            <p className="text-xs text-slate-500">Checking rate limits and token validity</p>
+            <Loader2 className="w-8 h-8 text-teal-500 animate-spin mx-auto" />
+            <p className="text-sm font-semibold text-zinc-300">Verifying secure class token...</p>
+            <p className="text-xs text-zinc-500">Checking rate limits and token validity</p>
           </div>
         ) : error ? (
           <div className="py-8 text-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 mx-auto">
-              <ShieldAlert className="w-7 h-7" />
+            <div className="w-12 h-12 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-600 dark:text-red-400 mx-auto">
+              <ShieldAlert className="w-6 h-6" />
             </div>
-            <h2 className="text-xl font-black text-white">Access Denied</h2>
-            <p className="text-xs text-rose-300 leading-relaxed bg-rose-500/10 p-3 rounded-xl border border-rose-500/20">
+            <h2 className="text-xl font-bold text-[#18181B] dark:text-white">Access Denied</h2>
+            <p className="text-xs text-red-700 dark:text-red-300 leading-relaxed bg-red-500/10 p-3 rounded-xl border border-red-500/20">
               {error}
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-zinc-400">
               If you believe this is a mistake, contact your instructor for a renewed class link.
             </p>
             <div className="pt-2">
               <Link
                 href="/"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-slate-300 hover:text-white transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-zinc-300 hover:text-white transition-colors"
               >
                 Return to Home
               </Link>
@@ -177,14 +173,14 @@ function JoinClassContent() {
                 Verified Class Invitation
               </div>
               <h2 className="text-2xl font-black text-white">{course.course_name}</h2>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-zinc-400 mt-1">
                 Taught by <strong className="text-white">{course.teacher_name}</strong>
                 {course.credit_hours ? ` • ${course.credit_hours} Credit Hours` : ""}
               </p>
             </div>
 
             {course.description && (
-              <p className="text-xs text-slate-300 bg-white/[0.02] border border-white/5 p-3 rounded-xl leading-relaxed">
+              <p className="text-xs text-zinc-300 bg-white/[0.02] border border-white/5 p-3 rounded-xl leading-relaxed">
                 {course.description}
               </p>
             )}
@@ -192,13 +188,13 @@ function JoinClassContent() {
             {/* If Student Already Logged In */}
             {session.userId && session.role === "student" ? (
               <div className="space-y-4 pt-2">
-                <div className="p-3.5 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-pink-500 flex items-center justify-center font-bold text-xs text-white">
+                <div className="p-3.5 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-teal-500 flex items-center justify-center font-bold text-xs text-white">
                     {session.userName?.[0] || "S"}
                   </div>
                   <div>
                     <div className="text-xs font-bold text-white">Logged in as {session.userName}</div>
-                    <div className="text-[10px] text-slate-400">Your single student account will be enrolled</div>
+                    <div className="text-[10px] text-zinc-400">Your single student account will be enrolled</div>
                   </div>
                 </div>
 
@@ -206,7 +202,7 @@ function JoinClassContent() {
                   type="button"
                   onClick={handleJoin}
                   disabled={submitting}
-                  className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-pink-500 via-rose-500 to-pink-600 hover:from-pink-600 hover:to-rose-600 shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r bg-teal-600 hover:from-teal-600 hover:to-teal-700 shadow-lg shadow-teal-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   {submitting ? (
                     <>
@@ -224,51 +220,51 @@ function JoinClassContent() {
             ) : (
               /* New / Unauthenticated Student Registration */
               <form onSubmit={handleJoin} className="space-y-4 pt-1">
-                <div className="text-xs text-slate-400 pb-1">
+                <div className="text-xs text-zinc-400 pb-1">
                   Create your unified student account or enter your credentials to join:
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Full Name</label>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">Full Name</label>
                   <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <User className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="e.g. Ali Ahmed"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-white focus:outline-none focus:border-pink-500 transition-colors"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-white/10 text-xs text-white focus:outline-none focus:border-teal-500 transition-colors"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Email Address</label>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">Email Address</label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="student@example.com"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-white focus:outline-none focus:border-pink-500 transition-colors"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-white/10 text-xs text-white focus:outline-none focus:border-teal-500 transition-colors"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Password</label>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">Password</label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="password"
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-xs text-white focus:outline-none focus:border-pink-500 transition-colors"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-white/10 text-xs text-white focus:outline-none focus:border-teal-500 transition-colors"
                     />
                   </div>
                 </div>
@@ -276,7 +272,7 @@ function JoinClassContent() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-pink-500 via-rose-500 to-pink-600 hover:from-pink-600 hover:to-rose-600 shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
+                  className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r bg-teal-600 hover:from-teal-600 hover:to-teal-700 shadow-lg shadow-teal-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
                 >
                   {submitting ? (
                     <>
@@ -303,7 +299,7 @@ export default function JoinClassPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#0b0e17] flex items-center justify-center text-white text-xs">
+        <div className="min-h-screen bg-[#111313] flex items-center justify-center text-white text-xs">
           Loading join portal...
         </div>
       }

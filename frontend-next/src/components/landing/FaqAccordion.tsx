@@ -30,17 +30,17 @@ export default function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="py-24 relative overflow-hidden bg-slate-950/40">
+    <section id="faq" className="py-24 relative overflow-hidden bg-[#FAFAF9] dark:bg-zinc-950/40">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-pink-500/10 border border-pink-500/20 text-pink-400 text-xs font-bold tracking-wider uppercase mb-4">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-500/10 border border-teal-500/20 text-teal-400 text-xs font-bold tracking-wider uppercase mb-4">
             <HelpCircle className="w-3.5 h-3.5" />
             Clear Answers
           </div>
-          <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+          <h2 className="text-3xl sm:text-4xl font-black text-[#18181B] dark:text-white tracking-tight">
             Frequently Asked Questions
           </h2>
-          <p className="mt-3 text-slate-400 text-base">
+          <p className="mt-3 text-zinc-600 dark:text-zinc-400 text-base">
             Everything you need to know about accessing and managing your LearnSphere account.
           </p>
         </div>
@@ -51,24 +51,24 @@ export default function FaqAccordion() {
             return (
               <div
                 key={idx}
-                className="rounded-2xl bg-slate-900/70 border border-white/10 backdrop-blur-xl overflow-hidden transition-all duration-200"
+                className="rounded-2xl bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 backdrop-blur-xl overflow-hidden transition-all duration-200"
               >
                 <button
                   type="button"
                   onClick={() => setOpenIndex(isOpen ? null : idx)}
                   className="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4 cursor-pointer hover:bg-white/[0.02]"
                 >
-                  <span className="font-bold text-white text-base sm:text-lg">
+                  <span className="font-bold text-[#18181B] dark:text-white text-base sm:text-lg">
                     {faq.q}
                   </span>
                   <ChevronDown
-                    className={`w-5 h-5 text-pink-400 transition-transform duration-200 shrink-0 ${
+                    className={`w-5 h-5 text-teal-400 transition-transform duration-200 shrink-0 ${
                       isOpen ? "rotate-180" : ""
                     }`}
                   />
                 </button>
                 {isOpen && (
-                  <div className="px-5 sm:px-6 pb-6 text-slate-300 text-sm leading-relaxed border-t border-white/5 pt-3 animate-in fade-in duration-200">
+                  <div className="px-5 sm:px-6 pb-6 text-zinc-700 dark:text-zinc-300 text-sm leading-relaxed border-t border-zinc-200 dark:border-zinc-800 pt-3 animate-in fade-in duration-200">
                     {faq.a}
                   </div>
                 )}

@@ -96,7 +96,7 @@ export default function ChangePasswordView({
           <button
             type="submit"
             className="hover:bg-accent-hover text-white px-6 py-2 rounded-lg font-semibold w-full transition cursor-pointer"
-            style={{ backgroundColor: "#e94560" }}
+            style={{ backgroundColor: "#0d9488" }}
           >
             Update Password
           </button>

@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { toast } from "@/lib/toast-store";
-
-import { API_BASE_URL } from "@/lib/config";
+import { apiFetch, postJson } from "@/lib/api";
+import { AddButton, BackButton, PLUS_ICON } from "./ui";
 
 interface Admin {
   admin_id: number;
@@ -28,6 +28,7 @@ export default function AddAdminView() {
   const [email, setEmail] = useState("");
 
   const [roleId, setRoleId] = useState<string>("");
+  const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -36,12 +37,14 @@ export default function AddAdminView() {
   async function fetchData() {
     setLoading(true);
     try {
-      const [resAdmins, resRoles] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/super-admin/admins`).then(r => r.json()),
-        fetch(`${API_BASE_URL}/api/super-admin/roles`).then(r => r.json())
+      const [adminsRes, rolesRes] = await Promise.all([
+        apiFetch<any>("/api/super-admin/admins"),
+        apiFetch<any>("/api/super-admin/roles")
       ]);
-      if (resAdmins.success) setAdmins(resAdmins.admins);
-      if (resRoles.success) {
+      const resAdmins = adminsRes.body;
+      const resRoles = rolesRes.body;
+      if (resAdmins?.success) setAdmins(resAdmins.admins);
+      if (resRoles?.success) {
         setRoles(resRoles.roles);
         if (resRoles.roles.length > 0) setRoleId(String(resRoles.roles[0].role_id));
       }
@@ -60,19 +63,15 @@ export default function AddAdminView() {
     }
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/super-admin/admins`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, role_id: parseInt(roleId) })
-      });
-      const data = await res.json();
-      if (data.success) {
+      const { body: data } = await postJson<any>("/api/super-admin/admins", { name, email, role_id: parseInt(roleId) });
+      if (data?.success) {
         toast.success("Admin created! An email has been sent with their password.");
         setName("");
         setEmail("");
+        setShowForm(false);
         fetchData();
       } else {
-        toast.error(data.error || "Failed to create admin");
+        toast.error(data?.error || "Failed to create admin");
       }
     } catch (err) {
       console.error(err);
@@ -83,13 +82,12 @@ export default function AddAdminView() {
   async function handleDeleteAdmin(id: number) {
     if (!confirm("Are you sure you want to remove this admin?")) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/super-admin/admins/${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) {
+      const { body: data } = await apiFetch<any>(`/api/super-admin/admins/${id}`, { method: "DELETE" });
+      if (data?.success) {
         toast.success("Admin removed");
         fetchData();
       } else {
-        toast.error(data.error || "Failed to remove admin");
+        toast.error(data?.error || "Failed to remove admin");
       }
     } catch (err) {
       console.error(err);
@@ -99,63 +97,83 @@ export default function AddAdminView() {
 
   if (loading) return <div className="p-6 text-center text-gray-500 animate-pulse">Loading Admins...</div>;
 
+  if (showForm) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-bold text-gray-800" style={{ marginBottom: 0 }}>Manage System Admins</h1>
+          <BackButton onClick={() => setShowForm(false)} />
+        </div>
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 max-w-2xl">
+          <h3 className="text-xl font-semibold mb-4">Add New Admin</h3>
+          <form onSubmit={handleAddAdmin} className="grid grid-cols-1 md:grid-cols-2 gap-4" style={{ boxShadow: "none", padding: 0, marginBottom: 0 }}>
+            <div>
+              <label className="block text-sm font-medium mb-1">Full Name</label>
+              <input
+                type="text"
+                value={name}
+                onChange={e => setName(e.target.value)}
+                className="w-full p-2 border rounded-sm focus:ring-2 focus:ring-accent outline-none"
+                placeholder="John Doe"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Email Address</label>
+              <input
+                type="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                className="w-full p-2 border rounded-sm focus:ring-2 focus:ring-accent outline-none"
+                placeholder="admin@university.edu"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Admin Role</label>
+              <select
+                value={roleId}
+                onChange={e => setRoleId(e.target.value)}
+                className="w-full p-2 border rounded-sm focus:ring-2 focus:ring-accent outline-none bg-white"
+                required
+              >
+                {roles.map(r => (
+                  <option key={r.role_id} value={r.role_id}>{r.role_name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="md:col-span-2 mt-2 flex gap-3">
+              <button
+                type="submit"
+                className="bg-accent text-white px-6 py-2 rounded-lg hover:bg-accent-hover transition-colors font-medium"
+                style={{ width: "auto", marginBottom: 0 }}
+              >
+                Create Admin Account
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="px-5 py-2 rounded-lg border border-gray-300 text-gray-600 font-medium hover:bg-gray-50 transition-colors"
+                style={{ width: "auto", background: "none", marginBottom: 0 }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-8 p-6 bg-white rounded-lg shadow-sm">
-      <h2 className="text-3xl font-bold mb-4">Manage System Admins</h2>
-
-      {/* Add New Admin Form */}
-      <div className="bg-gray-50 p-6 rounded-lg border border-gray-200">
-        <h3 className="text-xl font-semibold mb-4">Add New Admin</h3>
-        <form onSubmit={handleAddAdmin} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">Full Name</label>
-            <input 
-              type="text" 
-              value={name} 
-              onChange={e => setName(e.target.value)} 
-              className="w-full p-2 border rounded-sm focus:ring-2 focus:ring-accent outline-none"
-              placeholder="John Doe"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Email Address</label>
-            <input 
-              type="email" 
-              value={email} 
-              onChange={e => setEmail(e.target.value)} 
-              className="w-full p-2 border rounded-sm focus:ring-2 focus:ring-accent outline-none"
-              placeholder="admin@university.edu"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1">Admin Role</label>
-            <select 
-              value={roleId} 
-              onChange={e => setRoleId(e.target.value)} 
-              className="w-full p-2 border rounded-sm focus:ring-2 focus:ring-accent outline-none bg-white"
-              required
-            >
-              {roles.map(r => (
-                <option key={r.role_id} value={r.role_id}>{r.role_name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="md:col-span-2 mt-2">
-            <button 
-              type="submit" 
-              className="bg-accent text-white px-6 py-2 rounded-sm hover:bg-accent-hover transition-colors font-medium w-full md:w-auto"
-            >
-              Create Admin Account
-            </button>
-          </div>
-        </form>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-bold text-gray-800" style={{ marginBottom: 0 }}>Manage System Admins</h1>
+        <AddButton onClick={() => setShowForm(true)}>{PLUS_ICON}Add New Admin</AddButton>
       </div>
 
       {/* Admin List Grid */}
-      <div>
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
         <h3 className="text-xl font-semibold mb-4">Existing Admins</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {admins.map(admin => (

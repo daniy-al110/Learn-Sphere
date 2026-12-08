@@ -57,7 +57,32 @@ export async function fetchFeeChallans(): Promise<FeeChallan[]> {
   return body.challans || [];
 }
 
-export async function generateFeeChallan(payload: { student_id: number; semester: string; due_date: string; reissue: boolean }) {
+export async function fetchFeeChallanSettings(): Promise<import("@/lib/student/types").WorkspaceChallanSettings> {
+  const body = await expectSuccess(
+    apiFetch<{ settings: import("@/lib/student/types").WorkspaceChallanSettings }>("/api/admin/fee-challans/settings"),
+    "Failed to load fee challan settings",
+  );
+  return body.settings;
+}
+
+export async function saveFeeChallanSettings(
+  payload: Partial<import("@/lib/student/types").WorkspaceChallanSettings>,
+): Promise<import("@/lib/student/types").WorkspaceChallanSettings> {
+  const body = await expectSuccess(
+    postJson<{ settings: import("@/lib/student/types").WorkspaceChallanSettings }>("/api/admin/fee-challans/settings", payload),
+    "Could not save fee challan settings",
+  );
+  return body.settings;
+}
+
+export async function generateFeeChallan(payload: {
+  student_id: number;
+  billing_period?: string;
+  semester?: string;
+  due_date: string;
+  reissue: boolean;
+  custom_amount?: number | null;
+}) {
   const body = await expectSuccess(
     postJson<{ challan: { challan_number: string } }>("/api/admin/fee-challans/generate", payload),
     "Could not generate challan",
@@ -65,7 +90,13 @@ export async function generateFeeChallan(payload: { student_id: number; semester
   return body.challan;
 }
 
-export async function generateBulkFeeChallans(payload: { semester: string; due_date: string; reissue: boolean }) {
+export async function generateBulkFeeChallans(payload: {
+  billing_period?: string;
+  semester?: string;
+  due_date: string;
+  reissue: boolean;
+  custom_amount?: number | null;
+}) {
   const body = await expectSuccess(
     postJson<{ issued: unknown[]; skipped: unknown[] }>("/api/admin/fee-challans/generate-bulk", payload),
     "Bulk generation failed",

@@ -1,4 +1,15 @@
 {
+  "9": {
+    "admin_id": 9,
+    "admin_email": "shaheer@solvitd.com",
+    "academy_name": "Solvitd",
+    "created_at": "2026-12-02T09:13:36.395Z",
+    "course_ids": [
+      33
+    ],
+    "teacher_ids": [],
+    "student_ids": []
+  },
   "qwais@learnsphere.com": {
     "admin_id": 8,
     "admin_email": "qwais@learnsphere.com",

@@ -2,6 +2,9 @@ const { supabase, db } = require('../config/db');
 const { computeOpenEnrollmentState, getCourseCreditHours, buildChallanNumber, parseChallanRow, validateTeacherIds, syncCourseTeachers, getOpenEnrollmentWindow, requireOpenEnrollmentWindow, getStudentFeeBreakdown, issueFeeChallan } = require('../utils/helpers');
 const bcrypt = require('bcryptjs');
 const emailService = require('../../emailService');
+const security = require('../utils/security');
+const { findWorkspaceByCourseId, findWorkspaceByStudentId, resolveUserWorkspaceScope, isPlatformSuperAdmin } = require('../utils/workspaces');
+const { getAdminActivePlan } = require('../utils/planUpgrades');
 
 exports.post_api_student_feedback = async (req, res) => {
 
@@ -118,6 +121,120 @@ exports.post_api_student_signup = (req, res) => {
 
 };
 
+exports.get_api_student_verify_invite = async (req, res) => {
+  try {
+    const token = req.query.token;
+    const verification = await security.verifyStudentInvitationToken(token);
+    if (!verification.valid) {
+      return res.status(verification.status).json({ success: false, error: verification.error });
+    }
+
+    const invite = verification.invite;
+    let courseName = null;
+    if (invite.courseId) {
+      const { data: course } = await supabase
+        .from('courses')
+        .select('course_name')
+        .eq('course_id', invite.courseId)
+        .maybeSingle();
+      if (course) courseName = course.course_name;
+    }
+
+    return res.json({
+      success: true,
+      invitation: {
+        name: invite.name,
+        email: invite.email,
+        course_id: invite.courseId,
+        course_name: courseName,
+        degree_program: invite.degree_program,
+        department: invite.department
+      }
+    });
+  } catch (err) {
+    console.error("Verify invite error:", err.message);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+exports.post_api_student_complete_registration = async (req, res) => {
+  try {
+    const { token, password, name } = req.body;
+    const verification = await security.verifyStudentInvitationToken(token);
+    if (!verification.valid) {
+      return res.status(verification.status).json({ success: false, error: verification.error });
+    }
+
+    if (!password || String(password).length < 6) {
+      return res.status(400).json({ success: false, error: "Password must be at least 6 characters long." });
+    }
+
+    const invite = verification.invite;
+    const cleanEmail = invite.email.toLowerCase().trim();
+    const finalName = (name && String(name).trim()) || invite.name;
+
+    let studentUser = null;
+    const { data: existingStudent } = await supabase
+      .from('students')
+      .select('student_id, name, email, password')
+      .eq('email', cleanEmail)
+      .maybeSingle();
+
+    if (existingStudent) {
+      const ok = await bcrypt.compare(password, existingStudent.password);
+      if (!ok) {
+        return res.status(401).json({
+          success: false,
+          error: "An account with this email already exists. Please enter your existing account password to link this invitation."
+        });
+      }
+      studentUser = {
+        student_id: existingStudent.student_id,
+        name: existingStudent.name,
+        email: existingStudent.email
+      };
+    } else {
+      const hashed = await bcrypt.hash(password, 10);
+      const { data: newS, error: createErr } = await supabase
+        .from('students')
+        .insert([{ name: finalName, email: cleanEmail, password: hashed }])
+        .select('student_id, name, email')
+        .single();
+      if (createErr) throw createErr;
+      studentUser = newS;
+    }
+
+    if (invite.courseId) {
+      const { data: existingEnrollment } = await supabase
+        .from('enrollments')
+        .select('enrollment_id')
+        .eq('student_id', studentUser.student_id)
+        .eq('course_id', invite.courseId)
+        .maybeSingle();
+
+      if (!existingEnrollment) {
+        const { error: enrollErr } = await supabase
+          .from('enrollments')
+          .insert([{ student_id: studentUser.student_id, course_id: invite.courseId }]);
+        if (enrollErr) throw enrollErr;
+      }
+    }
+
+    await security.markStudentInvitationUsed(token.trim());
+
+    return res.json({
+      success: true,
+      message: "Registration completed! Welcome to LearnSphere.",
+      student: studentUser,
+      course_id: invite.courseId
+    });
+  } catch (err) {
+    console.error("Complete registration error:", err.message);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+
+};
+
 exports.get_api_student_attendance_studentId = async (req, res) => {
 
   try {
@@ -137,7 +254,7 @@ exports.get_api_student_attendance_studentId = async (req, res) => {
     // 1. Fetch enrollments with course names
     const { data: enrollments, error: err1 } = await supabase
       .from('enrollments')
-      .select('course_id, courses(course_name)')
+      .select('course_id, courses(course_name, section_name, duration)')
       .eq('student_id', studentId);
 
     if (err1) throw err1;
@@ -193,7 +310,7 @@ exports.get_api_student_studentId_quizzes = async (req, res) => {
     // 1. Fetch enrollments with course names
     const { data: enrollments, error: err1 } = await supabase
       .from('enrollments')
-      .select('course_id, courses(course_name)')
+      .select('course_id, courses(course_name, section_name, duration)')
       .eq('student_id', studentId);
 
     if (err1) throw err1;
@@ -267,7 +384,7 @@ exports.get_api_student_studentId_assignments = async (req, res) => {
     // 1. Fetch enrollments with course names
     const { data: enrollments, error: err1 } = await supabase
       .from('enrollments')
-      .select('course_id, courses(course_name)')
+      .select('course_id, courses(course_name, section_name, duration)')
       .eq('student_id', studentId);
 
     if (err1) throw err1;
@@ -366,6 +483,18 @@ exports.post_api_student_enroll = async (req, res) => {
       return res.status(404).json({ success: false, error: 'Course not found' });
     }
 
+    const ownerWs = await findWorkspaceByCourseId(course_id);
+    if (ownerWs) {
+      const ownerIsMaster = isPlatformSuperAdmin(ownerWs.admin_email, null);
+      const ownerTier = ownerIsMaster ? 'academy' : await getAdminActivePlan(ownerWs.admin_email);
+      if (ownerTier === 'free' || ownerWs.enrollment_requests_enabled === false) {
+        return res.status(403).json({
+          success: false,
+          error: 'Self-enrollment requests are disabled for this class. Please use a Class Join Link or Email Invitation.'
+        });
+      }
+    }
+
     if (course.prerequisite_course_id) {
       const { data: grades, error: prereqErr } = await supabase
         .from('student_grades')
@@ -436,7 +565,7 @@ exports.get_api_student_enrollments_studentId = async (req, res) => {
     // 2. Fetch courses
     const { data: courses, error: err2 } = await supabase
       .from('courses')
-      .select('course_id, course_name, credit_hours, schedule, duration, teacher_id')
+      .select('course_id, course_name, section_name, credit_hours, schedule, duration, teacher_id')
       .in('course_id', courseIds);
 
     if (err2) throw err2;
@@ -454,7 +583,7 @@ exports.get_api_student_enrollments_studentId = async (req, res) => {
     // 4. Process data
     const result = enrollments.map(e => {
       const course = courses ? courses.find(c => c.course_id === e.course_id) : null;
-      const courseName = course ? course.course_name : 'Unknown';
+      const courseName = course ? (course.section_name ? `${course.course_name} (${course.section_name})` : course.course_name) : 'Unknown';
       const creditHours = course ? getCourseCreditHours(course) : 0;
       const schedule = course ? course.schedule : null;
       const duration = course ? course.duration : null;
@@ -509,9 +638,25 @@ exports.get_api_student_studentId_fee_challans = async (req, res) => {
 
     if (error) throw error;
 
+    const wsMatch = await findWorkspaceByStudentId(studentId);
+    const fallbackSettings = wsMatch ? wsMatch.challanSettings : null;
+
     const challans = (data || [])
       .map(parseChallanRow)
-      .filter(challan => !challan.student_id || String(challan.student_id) === String(studentId));
+      .filter(challan => !challan.student_id || String(challan.student_id) === String(studentId))
+      .map(challan => ({
+        ...challan,
+        student_name: challan.student_name || student.name || '',
+        student_email: challan.student_email || student.email || '',
+        organization_name: challan.organization_name || (fallbackSettings && fallbackSettings.organization_name) || 'My Academy',
+        payment_details: challan.payment_details || (fallbackSettings ? {
+          payment_method: fallbackSettings.payment_method,
+          bank_name: fallbackSettings.bank_name,
+          account_title: fallbackSettings.account_title,
+          account_number: fallbackSettings.account_number,
+          payment_instructions: fallbackSettings.payment_instructions,
+        } : null),
+      }));
 
     res.json({ success: true, challans });
   } catch (err) {
@@ -732,7 +877,7 @@ exports.get_api_student_transcript_studentId = async (req, res) => {
     // 1. Fetch enrollments
     const { data: enrollments, error: err1 } = await supabase
       .from('enrollments')
-      .select('course_id, courses(course_name)')
+      .select('course_id, courses(course_name, section_name, duration)')
       .eq('student_id', studentId);
 
     if (err1) throw err1;
@@ -754,13 +899,17 @@ exports.get_api_student_transcript_studentId = async (req, res) => {
     // 3. Process data
     const result = enrollments.map(e => {
       const courseId = e.course_id;
-      const courseName = e.courses ? e.courses.course_name : 'Unknown';
-      
+      const courseName = e.courses
+        ? (e.courses.section_name ? `${e.courses.course_name} (${e.courses.section_name})` : e.courses.course_name)
+        : 'Unknown';
+      const duration = e.courses ? e.courses.duration : null;
+
       const grade = grades ? grades.find(g => g.course_id === courseId) : null;
-      
+
       return {
         course_id: courseId,
         name: courseName,
+        duration,
         total_marks: grade ? grade.total_marks : null,
         grade: grade ? grade.grade : null,
         cgpa: grade ? grade.cgpa : null
@@ -857,14 +1006,31 @@ exports.post_api_student_assignment_assignmentId_submit = async (req, res) => {
 exports.post_api_student_fee_challans_challanId_pay = async (req, res) => {
 
   try {
-    const { amount, card_last4 } = req.body;
-    
-    // In a real scenario, we'd verify with Stripe or another gateway here.
-    // For now, we simulate success and mark the challan as Paid in Supabase.
-    
+    const { amount, card_last4, payment_method, transaction_ref } = req.body || {};
+
+    const { data: existingChallan } = await supabase
+      .from('fee_challans')
+      .select('course_name')
+      .eq('challan_id', req.params.challanId)
+      .maybeSingle();
+
+    const updatePayload = { status: 'Paid' };
+    if (existingChallan && existingChallan.course_name) {
+      try {
+        const parsed = JSON.parse(existingChallan.course_name);
+        parsed.paid_at = new Date().toISOString();
+        if (payment_method) parsed.paid_method = payment_method;
+        if (transaction_ref) parsed.transaction_ref = transaction_ref;
+        if (card_last4) parsed.card_last4 = card_last4;
+        updatePayload.course_name = JSON.stringify(parsed);
+      } catch {
+        // leave course_name as-is if not JSON
+      }
+    }
+
     const { error } = await supabase
       .from('fee_challans')
-      .update({ status: 'Paid' })
+      .update(updatePayload)
       .eq('challan_id', req.params.challanId);
       
     if (error) throw error;
@@ -948,5 +1114,33 @@ exports.get_api_student_studentId_registration_window = async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 
+};
+
+exports.get_api_student_studentId_courses = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const scope = await resolveUserWorkspaceScope('student', studentId, '');
+    const allowedIds = scope.courseIds ? Array.from(scope.courseIds) : [];
+    if (allowedIds.length === 0) {
+      return res.json({ success: true, courses: [] });
+    }
+
+    const { data: courses, error } = await supabase
+      .from('courses')
+      .select('course_id, course_name, section_name, description, credit_hours, teacher_id, schedule, duration, status, category, student_feedback_enabled, student_feedback_window_start, student_feedback_window_end, teachers!teacher_id(name)')
+      .in('course_id', allowedIds)
+      .order('course_id', { ascending: false });
+
+    if (error) throw error;
+
+    const out = (courses || []).map(c => ({
+      ...c,
+      teacher_name: (c.teachers && c.teachers.name) || 'Unassigned',
+    }));
+    res.json({ success: true, courses: out });
+  } catch (err) {
+    console.error('Student workspace courses error:', err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
 };
 

@@ -6,25 +6,21 @@ import UltraAuthCard from "./UltraAuthCard";
 
 export default function LoginForm() {
   return (
-    <div className="min-h-screen bg-[#0b0e17] text-white flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden">
-      {/* Radiant ambient glow */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-pink-600/15 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-600/15 rounded-full blur-[140px] pointer-events-none" />
-
+    <div className="min-h-screen bg-[#FAFAF9] dark:bg-[#09090B] text-[#18181B] dark:text-white flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden">
       {/* Top Bar with Back to Landing Page */}
       <header className="max-w-7xl w-full mx-auto flex items-center justify-between pt-2">
         <Link
           href="/"
-          className="flex items-center gap-2 group text-sm text-slate-400 hover:text-white transition-colors"
+          className="flex items-center gap-2 group text-sm text-zinc-600 dark:text-zinc-400 hover:text-[#18181B] dark:hover:text-white transition-colors"
         >
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
           <span>Back to Landing Page</span>
         </Link>
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-pink-500 to-rose-600 flex items-center justify-center text-white shadow-md">
+          <div className="w-8 h-8 rounded-lg bg-teal-600 flex items-center justify-center text-white">
             <GraduationCap className="w-4 h-4" />
           </div>
-          <span className="text-base font-extrabold text-white">LearnSphere</span>
+          <span className="text-base font-extrabold text-[#18181B] dark:text-white">LearnSphere</span>
         </Link>
       </header>
 
@@ -34,7 +30,7 @@ export default function LoginForm() {
       </main>
 
       {/* Footer */}
-      <footer className="text-center text-xs text-slate-500 pb-2">
+      <footer className="text-center text-xs text-zinc-500 pb-2">
         LearnSphere LMS Cloud • Secure Institutional Single Sign-On
       </footer>
     </div>

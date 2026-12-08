@@ -41,11 +41,25 @@ function parseChallanRow(row) {
 
   const status = String(row.status || 'pending').toLowerCase();
   const normalizedStatus = status === 'paid' ? 'Paid' : 'Pending';
+  const billingPeriod = (details && details.billing_period) || row.semester || 'Monthly Fee';
+  const amount = row.amount ? Number(row.amount) : (details && details.total_amount ? Number(details.total_amount) : 0);
 
   return {
     ...row,
+    student_id: row.student_id ?? (details && details.student_id) ?? null,
+    student_name: row.student_name || (details && details.student_name) || '',
+    student_email: row.student_email || (details && details.student_email) || '',
+    due_date: row.due_date || (details && details.due_date) || '',
+    semester: row.semester || billingPeriod,
     status: normalizedStatus,
-    amount: row.amount ? Number(row.amount) : 0,
+    amount,
+    total_amount: details && details.total_amount !== undefined ? Number(details.total_amount) : amount,
+    billing_period: billingPeriod,
+    organization_name: (details && details.organization_name) || '',
+    fee_mode: (details && details.fee_mode) || 'per_course',
+    fee_per_course: (details && details.fee_per_course) || 0,
+    payment_details: (details && details.payment_details) || null,
+    courses: (details && Array.isArray(details.items)) ? details.items : [],
     details: details,
   };
 }
@@ -114,10 +128,11 @@ async function requireOpenEnrollmentWindow() {
   return windowRow;
 }
 
-async function getStudentFeeBreakdown(studentId, semester = 'Current Semester', dueDate = null) {
+async function getStudentFeeBreakdown(studentId, billingPeriod = 'Monthly Fee', dueDate = null, options = {}) {
+  const { customAmount = null, workspaceSettings = null, workspaceCourseIds = null } = options || {};
   const { data: student, error: studentError } = await supabase
     .from('students')
-    .select('student_id, email, program')
+    .select('student_id, name, email, degree_program')
     .eq('student_id', studentId)
     .single();
 
@@ -131,23 +146,34 @@ async function getStudentFeeBreakdown(studentId, semester = 'Current Semester', 
 
   if (enrollError) throw enrollError;
 
-  const validEnrollments = (enrollments || []).filter(e => e.status !== 'dropped');
+  let validEnrollments = (enrollments || []).filter(e => e.status !== 'dropped' && e.courses);
+  if (Array.isArray(workspaceCourseIds) && workspaceCourseIds.length > 0) {
+    const allowed = new Set(workspaceCourseIds.map(Number));
+    validEnrollments = validEnrollments.filter(e => allowed.has(Number(e.course_id)));
+  }
 
-  let totalCredits = 0;
   const items = validEnrollments.map(e => {
-    const course = e.courses;
-    const credits = getCourseCreditHours(course);
-    totalCredits += credits;
+    const course = e.courses || {};
     return {
-      course_id: course.id,
-      course_name: course.name,
-      credit_hours: credits
+      course_id: course.course_id || course.id || e.course_id,
+      course_name: course.course_name || course.name || `Course #${e.course_id}`,
+      course_code: course.course_code || course.code || '',
     };
   });
 
-  const baseRate = 8000;
-  const tuitionFee = totalCredits * baseRate;
-  const totalAmount = tuitionFee;
+  const wsSettings = workspaceSettings || {};
+  const organizationName = String(wsSettings.organization_name || 'My Academy').trim() || 'My Academy';
+  const feeMode = wsSettings.fee_mode === 'flat_monthly' ? 'flat_monthly' : 'per_course';
+  const defaultFee = Number(wsSettings.default_fee_pkr) >= 0 ? Number(wsSettings.default_fee_pkr) : 5000;
+
+  let totalAmount = 0;
+  if (customAmount !== null && customAmount !== undefined && customAmount !== '' && Number(customAmount) > 0) {
+    totalAmount = Number(customAmount);
+  } else if (feeMode === 'flat_monthly') {
+    totalAmount = defaultFee;
+  } else {
+    totalAmount = items.length * defaultFee;
+  }
 
   let finalDueDate = dueDate;
   if (!finalDueDate) {
@@ -156,41 +182,58 @@ async function getStudentFeeBreakdown(studentId, semester = 'Current Semester', 
     finalDueDate = d.toISOString().split('T')[0];
   }
 
+  const paymentDetails = {
+    payment_method: wsSettings.payment_method || 'Bank Transfer',
+    bank_name: wsSettings.bank_name || '',
+    account_title: wsSettings.account_title || '',
+    account_number: wsSettings.account_number || '',
+    payment_instructions: wsSettings.payment_instructions || '',
+  };
+
   return {
     student_id: studentId,
+    student_name: student.name || '',
     student_email: student.email,
-    program: student.program,
-    semester: semester,
+    program: student.degree_program || '',
+    organization_name: organizationName,
+    billing_period: billingPeriod,
+    semester: billingPeriod,
     due_date: finalDueDate,
-    total_credit_hours: totalCredits,
-    fee_per_credit_hour: baseRate,
-    tuition_fee: tuitionFee,
+    fee_mode: feeMode,
+    fee_per_course: defaultFee,
+    tuition_fee: totalAmount,
     total_amount: totalAmount,
+    payment_details: paymentDetails,
     items: items
   };
 }
 
-async function issueFeeChallan({ studentId, semester, dueDate, reissue = false }) {
-  const breakdown = await getStudentFeeBreakdown(studentId, semester, dueDate);
-  
+async function issueFeeChallan({ studentId, semester, billingPeriod, dueDate, reissue = false, customAmount = null, workspaceSettings = null, workspaceCourseIds = null }) {
+  const period = String(billingPeriod || semester || 'Monthly Fee').trim() || 'Monthly Fee';
+  const breakdown = await getStudentFeeBreakdown(studentId, period, dueDate, {
+    customAmount,
+    workspaceSettings,
+    workspaceCourseIds,
+  });
+
   if (breakdown.total_amount <= 0) {
     throw new Error('Fee amount is 0; no challan generated.');
   }
 
+  const studentName = breakdown.student_name || breakdown.student_email || `Student #${studentId}`;
   const { data: existingRows, error: checkErr } = await supabase
     .from('fee_challans')
     .select('*')
-    .eq('student_id', studentId)
-    .eq('semester', breakdown.semester);
+    .eq('student_name', studentName);
 
   if (checkErr) throw checkErr;
 
   const existing = (existingRows || [])
     .map(parseChallanRow)
-    .find(challan => String(challan.student_id) === String(studentId) && challan.semester === breakdown.semester);
+    .find(challan => String(challan.student_id) === String(studentId) && (challan.billing_period === period || challan.semester === period));
 
   if (existing && !reissue) {
-    const err = new Error('A challan already exists for this student and semester');
+    const err = new Error('A challan already exists for this student and billing period');
     err.statusCode = 409;
     err.existing = existing;
     throw err;
@@ -199,13 +242,11 @@ async function issueFeeChallan({ studentId, semester, dueDate, reissue = false }
   const challanNumber = buildChallanNumber(studentId);
 
   const newChallan = {
-    student_id: studentId,
-    semester: breakdown.semester,
-    amount: breakdown.total_amount,
-    due_date: breakdown.due_date,
-    status: 'Pending',
+    challan_number: challanNumber,
+    student_name: studentName,
     course_name: JSON.stringify(breakdown),
-    challan_number: challanNumber
+    amount: breakdown.total_amount,
+    status: 'Pending',
   };
 
   const { data, error } = await supabase

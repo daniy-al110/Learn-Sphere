@@ -157,7 +157,7 @@ export default function AttendanceView() {
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-3xl font-bold text-gray-900">Attendance Management</h2>
         {showBadge && (
-          <span className="text-xs px-3 py-1.5 rounded-full font-bold uppercase" style={{ color: "#e94560", backgroundColor: "#fff0f2" }}>
+          <span className="text-xs px-3 py-1.5 rounded-full font-bold uppercase" style={{ color: "#0d9488", backgroundColor: "#f0fdfa" }}>
             Present: {presentCount}/{rows.length} ({Math.round((presentCount / rows.length) * 100)}%)
           </span>
         )}

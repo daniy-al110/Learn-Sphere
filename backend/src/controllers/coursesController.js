@@ -17,7 +17,7 @@ exports.post_api_courses_verify_token = async (req, res) => {
   try {
     const { token } = req.body;
     const ip = getClientIp(req);
-    const verification = security.verifyTokenStrict(token, ip);
+    const verification = await security.verifyTokenStrict(token, ip);
 
     if (!verification.valid) {
       return res.status(verification.status).json({
@@ -67,7 +67,7 @@ exports.post_api_courses_join_by_token = async (req, res) => {
   try {
     const { token, student_id, name, email, password } = req.body;
     const ip = getClientIp(req);
-    const verification = security.verifyTokenStrict(token, ip);
+    const verification = await security.verifyTokenStrict(token, ip);
 
     if (!verification.valid) {
       return res.status(verification.status).json({
@@ -171,10 +171,10 @@ exports.post_api_courses_join_by_token = async (req, res) => {
 };
 
 // GET /api/courses/token-info/:id - Retrieve active token & invite-only status
-exports.get_api_courses_token_info = (req, res) => {
+exports.get_api_courses_token_info = async (req, res) => {
   try {
     const courseId = req.params.id;
-    const tokenInfo = security.getCourseTokenInfo(courseId);
+    const tokenInfo = await security.getCourseTokenInfo(courseId);
     res.json({ success: true, tokenInfo });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -182,10 +182,10 @@ exports.get_api_courses_token_info = (req, res) => {
 };
 
 // POST /api/courses/:id/regenerate-token - Revokes old link, generates new token
-exports.post_api_courses_regenerate_token = (req, res) => {
+exports.post_api_courses_regenerate_token = async (req, res) => {
   try {
     const courseId = req.params.id;
-    const tokenInfo = security.regenerateCourseToken(courseId);
+    const tokenInfo = await security.regenerateCourseToken(courseId);
     res.json({ success: true, message: 'Class link regenerated successfully', tokenInfo });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -193,11 +193,11 @@ exports.post_api_courses_regenerate_token = (req, res) => {
 };
 
 // POST /api/courses/:id/toggle-public-link - Toggles Invite-Only mode
-exports.post_api_courses_toggle_public_link = (req, res) => {
+exports.post_api_courses_toggle_public_link = async (req, res) => {
   try {
     const courseId = req.params.id;
     const { enabled } = req.body;
-    const tokenInfo = security.toggleCoursePublicLink(courseId, enabled);
+    const tokenInfo = await security.toggleCoursePublicLink(courseId, enabled);
     res.json({
       success: true,
       message: enabled ? 'Public link joining enabled' : 'Class set to Invite-Only mode',

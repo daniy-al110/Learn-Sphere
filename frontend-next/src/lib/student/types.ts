@@ -89,11 +89,35 @@ export interface ChallanCourse {
   course_name?: string;
   credit_hours?: number | null;
 }
+export interface ChallanPaymentDetails {
+  payment_method?: string;
+  bank_name?: string;
+  account_title?: string;
+  account_number?: string;
+  payment_instructions?: string;
+}
+
+export interface WorkspaceChallanSettings {
+  organization_name: string;
+  fee_mode: "per_course" | "flat_monthly";
+  default_fee_pkr: number;
+  payment_method: string;
+  bank_name: string;
+  account_title: string;
+  account_number: string;
+  payment_instructions: string;
+}
+
 export interface FeeChallan {
   challan_id?: number | string;
   challan_number: string;
   status: string;
   semester?: string;
+  billing_period?: string;
+  organization_name?: string;
+  fee_mode?: "per_course" | "flat_monthly" | string;
+  fee_per_course?: number;
+  payment_details?: ChallanPaymentDetails | null;
   due_date?: string;
   issue_date?: string;
   student_name?: string;
@@ -107,6 +131,7 @@ export interface FeeChallan {
 
 export interface TranscriptRow {
   name?: string;
+  duration?: string | null;
   grade?: string | null;
   cgpa?: number | string | null;
   total_marks?: number | string | null;

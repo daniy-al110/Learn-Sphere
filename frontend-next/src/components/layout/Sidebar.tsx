@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Icon, type IconName } from "./icons";
 import { useSidebar } from "./SidebarProvider";
 import { initialsOf } from "@/lib/student/helpers";
 import { useSession } from "@/hooks/useSession";
+import { getActivePlanConfig } from "@/lib/plans";
 import { useLogout } from "./LogoutButton";
 import { GraduationCap, LogOut, Sparkles } from "lucide-react";
 
@@ -53,21 +54,37 @@ export default function Sidebar({
       ? initialsOf(session.userName)[0]
       : fallbackInitial;
 
-  const isSuperAdmin = session.role === "admin";
-
   const isPlatformSuperAdmin =
     session.role === "admin" &&
     (session.userEmail?.toLowerCase() === "kradtech4@gmail.com" ||
      session.userEmail?.toLowerCase() === "admin@kradtech.com" ||
+     session.userEmail?.toLowerCase() === "admin@learnsphere.com" ||
      (Array.isArray(session.permissions) && session.permissions.includes("PLATFORM_SUPER_ADMIN")));
 
+  const [sectionsEnabled, setSectionsEnabled] = useState(true);
+  const [degreesEnabled, setDegreesEnabled] = useState(true);
+  useEffect(() => {
+    const sync = () => {
+      const cfg = getActivePlanConfig();
+      setSectionsEnabled(cfg.sectionsEnabled);
+      setDegreesEnabled(cfg.degreesEnabled);
+    };
+    sync();
+    window.addEventListener("academy-plan-changed", sync);
+    return () => window.removeEventListener("academy-plan-changed", sync);
+  }, []);
+
   const filteredItems = items.filter((item) => {
+    if (item.href === "/admin/sections" && !sectionsEnabled && !isPlatformSuperAdmin) {
+      return false;
+    }
+    if (item.href === "/admin/registration-windows" && !degreesEnabled && !isPlatformSuperAdmin) {
+      return false;
+    }
     if (!item.permission) return true;
     if (session.role !== "admin") return true;
-    if (item.permission === "PLATFORM_SUPER_ADMIN") {
-      return isPlatformSuperAdmin;
-    }
-    return isSuperAdmin || (session.permissions && session.permissions.includes(item.permission));
+    if (isPlatformSuperAdmin) return true;
+    return Array.isArray(session.permissions) && session.permissions.includes(item.permission);
   });
 
   useEffect(() => {
@@ -92,10 +109,10 @@ export default function Sidebar({
 
   const roleLabel =
     session.role === "admin"
-      ? "SUPER ADMIN"
+      ? (isPlatformSuperAdmin ? "PLATFORM SUPER ADMIN" : "WORKSPACE ADMIN")
       : session.role === "teacher"
-        ? "FACULTY INSTRUCTOR"
-        : "STUDENT SCHOLAR";
+        ? "TEACHER"
+        : "STUDENT";
 
   return (
     <>
@@ -103,48 +120,46 @@ export default function Sidebar({
         ref={asideRef}
         id="sidebar"
         onKeyDown={onKeyDown}
-        className={`fixed left-0 top-0 h-screen w-64 bg-[#0d111f] border-r border-white/10 text-white flex flex-col transition-all duration-300 ease-in-out z-50 transform shadow-2xl lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"
+        className={`fixed left-0 top-0 h-screen w-64 bg-white dark:bg-[#111313] border-r border-zinc-200 dark:border-zinc-800 text-[#18181B] dark:text-white flex flex-col transition-all duration-300 ease-in-out z-50 transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"
           }`}
       >
         {/* Brand Header */}
-        <div className="p-5 border-b border-white/10">
+        <div className="p-5 border-b border-zinc-200 dark:border-zinc-800">
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-600 p-0.5 shadow-md shadow-pink-500/25 group-hover:scale-105 transition-transform flex items-center justify-center">
-              <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
-                <GraduationCap className="w-5 h-5 text-pink-400 group-hover:text-pink-300 transition-colors" />
-              </div>
+            <div className="w-9 h-9 rounded-lg bg-teal-600/10 border border-teal-600/20 dark:border-teal-500/25 flex items-center justify-center">
+              <GraduationCap className="w-5 h-5 text-teal-600 dark:text-teal-400" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-base font-extrabold text-white tracking-tight">
+                <span className="text-base font-extrabold text-[#18181B] dark:text-white tracking-tight">
                   LearnSphere
                 </span>
-                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-pink-500/20 text-pink-400 border border-pink-500/30">
+                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-teal-600/10 text-teal-700 dark:text-teal-400 border border-teal-600/20 dark:border-teal-500/30">
                   LMS
                 </span>
               </div>
-              <p className="text-[10px] text-slate-400 tracking-wider uppercase font-mono font-medium">
-                Campus Portal
+              <p className="text-[10px] text-zinc-500 dark:text-zinc-400 tracking-wider uppercase font-mono font-medium">
+                Academy Portal
               </p>
             </div>
           </Link>
         </div>
 
         {/* User Card */}
-        <div className="p-4 mx-3 my-3 rounded-2xl bg-white/[0.03] border border-white/5 flex items-center gap-3">
+        <div className="p-3.5 mx-3 my-3 rounded-xl bg-[#FAFAF9] dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 flex items-center gap-3">
           <div className="relative">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-pink-500 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-md">
+            <div className="w-9 h-9 rounded-lg bg-teal-600 text-white font-bold flex items-center justify-center text-sm">
               <span>{initial}</span>
             </div>
-            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0d111f]" />
+            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-[#111313]" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <p className="text-xs font-bold text-white truncate">
+              <p className="text-xs font-bold text-[#18181B] dark:text-white truncate">
                 {fixedName ? fixedName : name}
               </p>
             </div>
-            <span className="text-[9px] font-bold text-pink-400 tracking-wider uppercase block truncate">
+            <span className="text-[9px] font-bold text-teal-700 dark:text-teal-400 tracking-wider uppercase block truncate">
               {roleLabel}
             </span>
           </div>
@@ -160,22 +175,22 @@ export default function Sidebar({
                 href={item.href}
                 onClick={closeSidebar}
                 aria-current={active ? "page" : undefined}
-                className={`nav-item group flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${active
-                    ? "bg-gradient-to-r from-pink-500/20 via-pink-500/10 to-transparent text-white border-l-4 border-pink-500 shadow-sm shadow-pink-500/10 font-bold"
-                    : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
+                className={`nav-item group flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${active
+                    ? "bg-teal-600/10 dark:bg-teal-500/10 text-teal-800 dark:text-white border border-teal-600/25 dark:border-teal-500/30 font-bold"
+                    : "text-zinc-600 dark:text-zinc-400 hover:text-[#18181B] dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900/80 border border-transparent"
                   }`}
               >
                 <div
                   className={`p-1 rounded-lg transition-colors ${active
-                      ? "text-pink-400"
-                      : "text-slate-400 group-hover:text-pink-300"
+                      ? "text-teal-600 dark:text-teal-400"
+                      : "text-zinc-500 dark:text-zinc-400 group-hover:text-teal-600 dark:group-hover:text-teal-300"
                     }`}
                 >
                   <Icon name={item.icon} className="w-4 h-4 shrink-0" />
                 </div>
                 <span className="truncate">{item.label}</span>
                 {active && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-pink-400 shadow-[0_0_8px_rgba(233,69,96,0.8)]" />
+                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-teal-600 dark:bg-teal-400" />
                 )}
               </Link>
             );
@@ -183,10 +198,10 @@ export default function Sidebar({
         </nav>
 
         {/* Logout Footer */}
-        <div className="p-3 border-t border-white/10 shrink-0">
+        <div className="p-3 border-t border-zinc-200 dark:border-zinc-800 shrink-0">
           <button
             type="button"
-            className="logout-btn w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-pink-500/90 to-rose-600/90 hover:from-pink-600 hover:to-rose-600 shadow-md shadow-pink-500/20 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
+            className="logout-btn w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl font-semibold text-xs text-zinc-700 dark:text-zinc-200 bg-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800/80 border border-zinc-300 dark:border-zinc-700 transition-colors cursor-pointer"
             onClick={() => {
               closeSidebar();
               if (logoutMode === "signout") void signOut();

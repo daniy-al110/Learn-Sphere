@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, useEffect, FormEvent } from "react";
+import Link from "next/link";
 import { AddButton, errText } from "./ui";
 import { confirmDialog, toast } from "@/lib/toast-store";
 import { API_BASE_URL } from "@/lib/config";
+import { getActivePlanConfig } from "@/lib/plans";
+import { postJson } from "@/lib/api";
 
 const NO_MARGIN = { marginBottom: 0 } as const;
 const FIELD = "w-full px-4 py-3 border rounded-lg focus:outline-hidden focus:border-accent bg-gray-50/50";
@@ -20,10 +23,14 @@ export default function SectionsView() {
   const [saving, setSaving] = useState(false);
   
   const [form, setForm] = useState<{ name: string; semester: string } | null>(null);
-  
+  const [sectionsEnabled, setSectionsEnabled] = useState(true);
 
   useEffect(() => {
+    const syncPlan = () => setSectionsEnabled(getActivePlanConfig().sectionsEnabled);
+    syncPlan();
+    window.addEventListener("academy-plan-changed", syncPlan);
     fetchSections();
+    return () => window.removeEventListener("academy-plan-changed", syncPlan);
   }, []);
 
   async function fetchSections() {
@@ -44,14 +51,9 @@ export default function SectionsView() {
     if (!form) return;
     setSaving(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/admin/sections`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: form.name.trim(), semester: Number(form.semester) }),
-      });
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error);
-      
+      const { ok, body: json } = await postJson<any>("/api/admin/sections", { name: form.name.trim(), semester: Number(form.semester) });
+      if (!ok || !json.success) throw new Error(json.error || "Failed to add section");
+
       toast.success("Section created successfully!");
       setForm(null);
       fetchSections();
@@ -75,6 +77,31 @@ export default function SectionsView() {
     } catch (e) {
       toast.error("Could not remove section: " + errText(e));
     }
+  }
+
+  if (!sectionsEnabled) {
+    return (
+      <div id="sections" className="max-w-2xl">
+        <h1 className="text-3xl font-bold text-gray-800 mb-2">Sections Management</h1>
+        <div className="bg-white dark:bg-[#18181B] rounded-xl border border-zinc-200 dark:border-zinc-800 p-8 mt-6 space-y-4">
+          <div className="inline-flex items-center px-3 py-1 rounded-full bg-teal-500/10 border border-teal-500/20 text-teal-700 dark:text-teal-400 text-xs font-bold uppercase tracking-wider">
+            Paid Plan Feature
+          </div>
+          <h2 className="text-xl font-bold text-[#18181B] dark:text-white">
+            Sections are disabled on the Free Starter Plan
+          </h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Upgrade to <strong>Tuition Center</strong> or <strong>Academy Pro</strong> to organize classes into semester sections and auto-expand course offerings.
+          </p>
+          <Link
+            href="/admin/plan"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold transition-colors"
+          >
+            Upgrade Academy Plan →
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   if (form) {
@@ -135,7 +162,7 @@ export default function SectionsView() {
                 <tr><td colSpan={3} className="p-8 text-center text-gray-500">No sections defined yet.</td></tr>
               ) : (
                 sections.map((s, i) => (
-                  <tr key={s.id} className="border-b border-gray-100 hover:bg-gray-50/50 transition" style={{ background: i % 2 === 0 ? "#ffffff" : "#f8fafc" }}>
+                  <tr key={s.id} className={`border-b border-gray-100 dark:border-zinc-800 transition ${i % 2 === 0 ? "bg-white dark:bg-[#18181B]" : "bg-gray-50 dark:bg-zinc-900/60"} hover:bg-teal-50 dark:hover:bg-zinc-800/60`}>
                     <td className="p-4 font-semibold text-gray-800">{s.name}</td>
                     <td className="p-4 text-gray-600">Semester {s.semester}</td>
                     <td className="p-4 text-center">

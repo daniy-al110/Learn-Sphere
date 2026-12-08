@@ -165,15 +165,34 @@ exports.get_api_teacher_courses_teacherId = async (req, res) => {
 
   try {
     const { teacherId } = req.params;
-    const { data: courses, error } = await supabase
+    const { data: directCourses, error } = await supabase
       .from('courses')
-      .select('course_id, course_name, description, credit_hours, teacher_id, reviews_enabled, reviews_window_start, reviews_window_end, created_at')
+      .select('course_id, course_name, section_name, description, credit_hours, teacher_id, schedule, duration, reviews_enabled, reviews_window_start, reviews_window_end, created_at')
       .eq('teacher_id', teacherId);
 
     if (error) throw error;
 
+    const { data: ctRows } = await supabase
+      .from('course_teachers')
+      .select('course_id')
+      .eq('teacher_id', teacherId);
+    const extraCourseIds = (ctRows || [])
+      .map(r => r.course_id)
+      .filter(cid => !(directCourses || []).some(dc => Number(dc.course_id) === Number(cid)));
+
+    let coCourses = [];
+    if (extraCourseIds.length > 0) {
+      const { data: extraData } = await supabase
+        .from('courses')
+        .select('course_id, course_name, section_name, description, credit_hours, teacher_id, schedule, duration, reviews_enabled, reviews_window_start, reviews_window_end, created_at')
+        .in('course_id', extraCourseIds);
+      coCourses = extraData || [];
+    }
+
+    const courses = [...(directCourses || []), ...coCourses];
+
     const norm = (v) => (v ? String(v).replace(' ', 'T') : v);
-    const out = (courses || []).map(c => ({
+    const out = courses.map(c => ({
       ...c,
       reviews_window_start: norm(c.reviews_window_start),
       reviews_window_end: norm(c.reviews_window_end)
@@ -430,22 +449,23 @@ exports.post_api_teacher_quiz = async (req, res) => {
 
     // 2. Normalize and insert questions
     const questionRows = questions.map(q => {
+      const qType = q.type || 'MCQ';
       let correctAnswer = q.correctAnswer;
-      if (typeof correctAnswer === 'string') {
-        if (correctAnswer.length === 1 && /[a-z]/i.test(correctAnswer)) {
+      const opts = Array.isArray(q.options) ? q.options : [];
+      if (qType !== 'Short Answer' && typeof correctAnswer === 'string') {
+        if (correctAnswer.length === 1 && /[a-z]/i.test(correctAnswer) && opts.length > 0) {
           correctAnswer = correctAnswer.toLowerCase().charCodeAt(0) - 'a'.charCodeAt(0);
-        } else {
-          const opts = Array.isArray(q.options) ? q.options : [];
+        } else if (opts.length > 0) {
           const idx = opts.findIndex(opt => String(opt).toLowerCase() === String(correctAnswer).toLowerCase());
           correctAnswer = idx === -1 ? 0 : idx;
         }
       }
       return {
         quiz_id: quizId,
-        question_type: q.type || 'MCQ',
+        question_type: qType,
         question_text: q.text,
-        options: JSON.stringify(q.options || []),
-        correct_answer: String(correctAnswer),
+        options: JSON.stringify(opts),
+        correct_answer: String(correctAnswer ?? ''),
         points: q.points || 1
       };
     });
@@ -469,12 +489,27 @@ exports.get_api_teacher_quizzes_courseId = async (req, res) => {
   try {
     const { data: quizzes, error } = await supabase
       .from('quizzes')
-      .select('quiz_id, course_id, title, description, time_limit, is_active, created_at')
+      .select('quiz_id, course_id, title, description, time_limit, is_active, allow_back_navigation, randomize_questions, created_at')
       .eq('course_id', courseId)
       .order('created_at', { ascending: false });
 
     if (error) throw error;
-    res.json(quizzes || []);
+    const quizIds = (quizzes || []).map(q => q.quiz_id);
+    const countMap = new Map();
+    if (quizIds.length > 0) {
+      const { data: qRows } = await supabase
+        .from('quiz_questions')
+        .select('quiz_id')
+        .in('quiz_id', quizIds);
+      (qRows || []).forEach(r => {
+        countMap.set(Number(r.quiz_id), (countMap.get(Number(r.quiz_id)) || 0) + 1);
+      });
+    }
+    const enriched = (quizzes || []).map(q => ({
+      ...q,
+      question_count: countMap.get(Number(q.quiz_id)) || 0,
+    }));
+    res.json(enriched);
   } catch (err) {
     console.error('Failed to fetch teacher quizzes:', err);
     res.status(500).json({ success: false, error: err.message });
@@ -632,7 +667,7 @@ exports.get_api_teacher_assignment_assignmentId_submissions = async (req, res) =
     // 4. Fetch submissions for this assignment
     const { data: submissions, error: errSub } = await supabase
       .from('assignment_submissions')
-      .select('student_id, marks')
+      .select('*')
       .eq('assignment_id', assignmentId);
 
     if (errSub) throw errSub;
@@ -645,7 +680,9 @@ exports.get_api_teacher_assignment_assignmentId_submissions = async (req, res) =
         name: st.name,
         marks: submission ? submission.marks : null,
         submitted: !!submission,
-        file_url: submission ? `https://qupkoahkwisctivxmtlf.supabase.co/storage/v1/object/public/assignments/assignment_${assignmentId}_student_${st.student_id}.pdf` : null
+        file_url: submission
+          ? (submission.file_url || submission.submission_url || `https://qupkoahkwisctivxmtlf.supabase.co/storage/v1/object/public/assignments/assignment_${assignmentId}_student_${st.student_id}.pdf`)
+          : null
       };
     });
 
@@ -744,10 +781,10 @@ exports.post_api_teacher_course_courseId_marks = async (req, res) => {
   }
 
   // Validate mark ranges
-  if (midMarks && (midMarks < 0 || midMarks > 30)) {
+  if (midMarks !== undefined && midMarks !== null && midMarks !== '' && (Number(midMarks) < 0 || Number(midMarks) > 30)) {
     return res.status(400).json({ success: false, error: 'Mid marks must be between 0 and 30' });
   }
-  if (finalMarks && (finalMarks < 0 || finalMarks > 40)) {
+  if (finalMarks !== undefined && finalMarks !== null && finalMarks !== '' && (Number(finalMarks) < 0 || Number(finalMarks) > 40)) {
     return res.status(400).json({ success: false, error: 'Final marks must be between 0 and 40' });
   }
 
@@ -759,12 +796,14 @@ exports.post_api_teacher_course_courseId_marks = async (req, res) => {
       mid_marks = COALESCE(excluded.mid_marks, mid_marks),
       final_marks = COALESCE(excluded.final_marks, final_marks),
       updated_at = CURRENT_TIMESTAMP
-      ON CONFLICT(student_id, course_id) DO UPDATE SET
-      mid_marks = COALESCE(excluded.mid_marks, mid_marks),
-      final_marks = COALESCE(excluded.final_marks, final_marks)
     `;
 
-    await runAsync(sql, [studentId, courseId, midMarks || null, finalMarks || null]);
+    await runAsync(sql, [
+      studentId,
+      courseId,
+      midMarks !== undefined && midMarks !== '' ? midMarks : null,
+      finalMarks !== undefined && finalMarks !== '' ? finalMarks : null,
+    ]);
     res.json({ success: true });
   } catch (err) {
     console.error('Update marks error:', err.message);
@@ -781,10 +820,9 @@ exports.get_api_teacher_course_courseId_student_studentId_quizzes = async (req, 
       SELECT 
         q.quiz_id,
         q.title,
-        (SELECT SUM(qr.marks) 
-         FROM quiz_responses qr 
-         JOIN quiz_questions qq ON qr.question_id = qq.question_id 
-         WHERE qq.quiz_id = q.quiz_id AND qr.student_id = ?) as marks
+        (SELECT SUM(qr.score)
+         FROM quiz_responses qr
+         WHERE qr.quiz_id = q.quiz_id AND qr.student_id = ?) as marks
       FROM quizzes q
       WHERE q.course_id = ?
       ORDER BY q.created_at DESC
@@ -869,7 +907,7 @@ exports.post_api_teacher_student_grade = async (req, res) => {
 
     await runAsync(sql, [
       studentId, courseId, quizMarks, assignmentMarks,
-      midMarks, finalMarks, totalMarks, grade, req.body.cgpa || null
+      midMarks, finalMarks, totalMarks, grade, req.body.cgpa ?? null
     ]);
 
     res.json({ success: true });

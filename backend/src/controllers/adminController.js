@@ -1,8 +1,10 @@
-const { registerAdminWorkspace, resolveWorkspaceCourseIds, isPlatformSuperAdmin } = require('../utils/workspaces');
+const { registerAdminWorkspace, resolveWorkspaceCourseIds, resolveWorkspaceMembers, addWorkspaceMember, getWorkspaceSettings, getWorkspaceChallanSettings, updateWorkspaceChallanSettings, findWorkspaceByStudentId, isPlatformSuperAdmin } = require('../utils/workspaces');
 const { supabase, db, getAsync, runAsync, allAsync } = require('../config/db');
 const { computeOpenEnrollmentState, getCourseCreditHours, buildChallanNumber, parseChallanRow, validateTeacherIds, syncCourseTeachers, getOpenEnrollmentWindow, requireOpenEnrollmentWindow, getStudentFeeBreakdown, issueFeeChallan } = require('../utils/helpers');
 const bcrypt = require('bcryptjs');
 const emailService = require('../../emailService');
+const security = require('../utils/security');
+const { checkWorkspaceQuota, getAdminActivePlan } = require('../utils/planUpgrades');
 
 exports.post_api_admin_signup = async (req, res) => {
   const { name, email, password, academy_name, first_class_name } = req.body;
@@ -53,7 +55,7 @@ exports.post_api_admin_signup = async (req, res) => {
       }
     }
 
-    registerAdminWorkspace(
+    await registerAdminWorkspace(
       newAdmin.admin_id,
       newAdmin.email,
       academy_name || name + "'s Academy",
@@ -95,13 +97,17 @@ exports.post_api_admin_login = async (req, res) => {
     if (!ok) return res.status(401).json({ success: false, error: "Invalid credentials" });
 
     delete admin.password;
-    const permissions = ['MANAGE_USERS', 'MANAGE_COURSES', 'MANAGE_FINANCE', 'MANAGE_ADMINS', 'MANAGE_ROLES'];
+    const isPlatformAdmin = isPlatformSuperAdmin(admin.email, admin.role_id);
+    const permissions = isPlatformAdmin
+      ? ['MANAGE_USERS', 'MANAGE_COURSES', 'MANAGE_FINANCE', 'MANAGE_ADMINS', 'MANAGE_ROLES', 'PLATFORM_SUPER_ADMIN']
+      : ['MANAGE_USERS', 'MANAGE_COURSES', 'MANAGE_FINANCE'];
     res.json({
       success: true,
       admin: {
         ...admin,
-        role_id: 1,
-        is_super_admin: true,
+        role_id: admin.role_id || (isPlatformAdmin ? 1 : 2),
+        is_super_admin: isPlatformAdmin,
+        is_platform_admin: isPlatformAdmin,
         permissions
       }
     });
@@ -117,6 +123,29 @@ exports.post_api_admin_add_teacher = async (req, res) => {
     const { name, personalEmail } = req.body;
     if (!name || !personalEmail)
       return res.status(400).json({ success: false, error: "Name and personalEmail are required" });
+
+    const quota = await checkWorkspaceQuota(req.headers['x-user-id'], req.headers['x-user-email'], 'teachers');
+    if (!quota.allowed) {
+      return res.status(quota.status).json({ success: false, error: quota.error });
+    }
+
+    const cleanPersonal = personalEmail.toLowerCase().trim();
+    const { data: existingTeacher } = await supabase
+      .from('teachers')
+      .select('teacher_id, name, email')
+      .eq('email', cleanPersonal)
+      .maybeSingle();
+
+    if (existingTeacher) {
+      await addWorkspaceMember(req.headers['x-user-id'], req.headers['x-user-email'], 'teacher_ids', existingTeacher.teacher_id);
+      return res.json({
+        success: true,
+        teacher_id: existingTeacher.teacher_id,
+        existingAccount: true,
+        emailSent: false,
+        message: "Existing teacher account linked to your workspace (no new password generated)."
+      });
+    }
 
     // Generate LMS email and temporary password
     const baseEmail = name.toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random() * 1000) + '@lms.edu';
@@ -146,6 +175,8 @@ exports.post_api_admin_add_teacher = async (req, res) => {
       .single();
 
     if (insertError) throw insertError;
+
+    await addWorkspaceMember(req.headers['x-user-id'], req.headers['x-user-email'], 'teacher_ids', newTeacher.teacher_id);
 
     // Send welcome email with credentials
     try {
@@ -241,9 +272,10 @@ exports.get_api_admin_teachers = async (req, res) => {
     const isMaster = isPlatformSuperAdmin(reqEmail, null);
     let filteredTeachers = teachersWithCourses;
     if (!isMaster && (reqEmail || reqId)) {
-      const courseIds = await resolveWorkspaceCourseIds(reqId, reqEmail);
+      const { courseIds, teacherIds: wsTeacherIds } = await resolveWorkspaceMembers(reqId, reqEmail);
       filteredTeachers = teachersWithCourses.filter(t =>
-        t.assignedCourses && t.assignedCourses.some(ac => courseIds.includes(ac.id || ac.course_id))
+        wsTeacherIds.includes(Number(t.teacher_id)) ||
+        (t.teaching_courses && t.teaching_courses.some(tc => courseIds.includes(tc.course_id)))
       );
     }
     res.json({ success: true, teachers: filteredTeachers });
@@ -341,6 +373,52 @@ exports.post_api_admin_add_student = async (req, res) => {
       });
     }
 
+    const quota = await checkWorkspaceQuota(req.headers['x-user-id'], req.headers['x-user-email'], 'students');
+    if (!quota.allowed) {
+      return res.status(quota.status).json({ success: false, error: quota.error });
+    }
+
+    const cleanPersonal = personalEmail.toLowerCase().trim();
+    const { data: existingStudent } = await supabase
+      .from('students')
+      .select('student_id, name, email')
+      .eq('email', cleanPersonal)
+      .maybeSingle();
+
+    if (existingStudent) {
+      const reqEmail = req.headers['x-user-email'];
+      const reqId = req.headers['x-user-id'];
+      await addWorkspaceMember(reqId, reqEmail, 'student_ids', existingStudent.student_id);
+
+      if (!isPlatformSuperAdmin(reqEmail, null) && (reqEmail || reqId)) {
+        const tier = await getAdminActivePlan(reqEmail);
+        if (tier === 'free') {
+          const wsCourseIds = await resolveWorkspaceCourseIds(reqId, reqEmail);
+          if (wsCourseIds.length > 0) {
+            const { data: existingEnr } = await supabase
+              .from('enrollments')
+              .select('enrollment_id')
+              .eq('student_id', existingStudent.student_id)
+              .eq('course_id', wsCourseIds[0])
+              .maybeSingle();
+            if (!existingEnr) {
+              await supabase
+                .from('enrollments')
+                .insert([{ student_id: existingStudent.student_id, course_id: wsCourseIds[0] }]);
+            }
+          }
+        }
+      }
+
+      return res.json({
+        success: true,
+        student_id: existingStudent.student_id,
+        existingAccount: true,
+        emailSent: false,
+        message: "Existing student account linked to your workspace (no new password generated)."
+      });
+    }
+
     // Generate LMS email and temporary password
     const baseEmail = name.toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random() * 1000) + '@student.lms.edu';
     const tempPassword = Math.random().toString(36).slice(-8);
@@ -370,6 +448,23 @@ exports.post_api_admin_add_student = async (req, res) => {
 
     if (insertError) throw insertError;
 
+    await addWorkspaceMember(req.headers['x-user-id'], req.headers['x-user-email'], 'student_ids', newStudent.student_id);
+
+    // On Free plan (1 course max), automatically enroll the new student into the workspace's course
+    const reqEmail = req.headers['x-user-email'];
+    const reqId = req.headers['x-user-id'];
+    if (!isPlatformSuperAdmin(reqEmail, null) && (reqEmail || reqId)) {
+      const tier = await getAdminActivePlan(reqEmail);
+      if (tier === 'free') {
+        const wsCourseIds = await resolveWorkspaceCourseIds(reqId, reqEmail);
+        if (wsCourseIds.length > 0) {
+          await supabase
+            .from('enrollments')
+            .insert([{ student_id: newStudent.student_id, course_id: wsCourseIds[0] }]);
+        }
+      }
+    }
+
     // Send welcome email with credentials
     try {
       await emailService.sendWelcomeEmail(personalEmail, name, baseEmail, tempPassword);
@@ -397,6 +492,79 @@ exports.post_api_admin_add_student = async (req, res) => {
     });
   }
 
+};
+
+exports.post_api_admin_invite_student = async (req, res) => {
+  try {
+    const { name, personalEmail, email, course_id, courseId, degree_program, department } = req.body;
+    const targetEmail = (personalEmail || email || '').toLowerCase().trim();
+    let targetCourseId = course_id || courseId || null;
+
+    if (!name || !targetEmail) {
+      return res.status(400).json({
+        success: false,
+        error: "Name and personalEmail are required",
+      });
+    }
+
+    const quota = await checkWorkspaceQuota(req.headers['x-user-id'], req.headers['x-user-email'], 'students');
+    if (!quota.allowed) {
+      return res.status(quota.status).json({ success: false, error: quota.error });
+    }
+
+    if (!targetCourseId && !isPlatformSuperAdmin(req.headers['x-user-email'], null) && (req.headers['x-user-email'] || req.headers['x-user-id'])) {
+      const tier = await getAdminActivePlan(req.headers['x-user-email']);
+      if (tier === 'free') {
+        const wsCourseIds = await resolveWorkspaceCourseIds(req.headers['x-user-id'], req.headers['x-user-email']);
+        if (wsCourseIds.length > 0) targetCourseId = wsCourseIds[0];
+      }
+    }
+
+    let courseName = '';
+    if (targetCourseId) {
+      const { data: course } = await supabase
+        .from('courses')
+        .select('course_name')
+        .eq('course_id', targetCourseId)
+        .maybeSingle();
+      if (course) courseName = course.course_name;
+    }
+
+    const invite = await security.createStudentInvitation({
+      name,
+      email: targetEmail,
+      courseId: targetCourseId,
+      degree_program,
+      department
+    });
+
+    const frontendBase = req.headers.origin || process.env.FRONTEND_URL || 'http://localhost:4000';
+    const invitationLink = `${frontendBase}/register?token=${invite.token}`;
+
+    let emailSent = false;
+    try {
+      await emailService.sendStudentInvitationEmail(targetEmail, name.trim(), invitationLink, courseName);
+      emailSent = true;
+    } catch (emailErr) {
+      console.error("Failed to send student invitation email:", emailErr.message);
+    }
+
+    return res.json({
+      success: true,
+      emailSent,
+      token: invite.token,
+      invitationLink,
+      message: emailSent
+        ? "Invitation email sent successfully"
+        : "Invitation created (email delivery skipped/failed; share the registration link directly)."
+    });
+  } catch (err) {
+    console.error("Invite student error:", err.message);
+    return res.status(500).json({
+      success: false,
+      error: err.message || "Server error",
+    });
+  }
 };
 
 exports.get_api_admin_students = async (req, res) => {
@@ -458,9 +626,10 @@ exports.get_api_admin_students = async (req, res) => {
     const isMaster = isPlatformSuperAdmin(reqEmail, null);
     let filteredStudents = studentsWithCourses;
     if (!isMaster && (reqEmail || reqId)) {
-      const courseIds = await resolveWorkspaceCourseIds(reqId, reqEmail);
+      const { courseIds, studentIds: wsStudentIds } = await resolveWorkspaceMembers(reqId, reqEmail);
       filteredStudents = studentsWithCourses.filter(s =>
-        s.assigned_courses && s.assigned_courses.some(ac => courseIds.includes(ac.course_id))
+        wsStudentIds.includes(Number(s.student_id)) ||
+        (s.assigned_courses && s.assigned_courses.some(ac => courseIds.includes(ac.course_id)))
       );
     }
     res.json({ success: true, students: filteredStudents });
@@ -532,7 +701,23 @@ exports.get_api_admin_sections = async (req, res) => {
 };
 
 exports.post_api_admin_sections = async (req, res) => {
-
+  const reqEmail = req.headers['x-user-email'];
+  if (!isPlatformSuperAdmin(reqEmail, null)) {
+    const tier = await getAdminActivePlan(reqEmail);
+    if (tier === 'free') {
+      return res.status(403).json({
+        success: false,
+        error: "Sections management is disabled on the Free Starter Plan. Please upgrade to Tuition Center or Academy Pro."
+      });
+    }
+    const wsSettings = await getWorkspaceSettings(req.headers['x-user-id'], reqEmail);
+    if (!wsSettings.sectionsEnabled) {
+      return res.status(403).json({
+        success: false,
+        error: "Sections management is currently disabled in your Workspace Settings."
+      });
+    }
+  }
   const { name, semester } = req.body;
   if (!name || !semester) return res.status(400).json({ success: false, error: "Name and semester are required" });
   try {
@@ -572,10 +757,17 @@ exports.post_api_admin_add_course = async (req, res) => {
   }
 
   try {
+    const quota = await checkWorkspaceQuota(req.headers['x-user-id'] || req.body.admin_id, req.headers['x-user-email'] || req.body.admin_email, 'courses');
+    if (!quota.allowed) {
+      return res.status(quota.status).json({ success: false, error: quota.error });
+    }
     const { offerings, section_name, teacher_id, teacher_ids, semester } = req.body;
     let finalOfferings = [];
     
-    if (semester !== undefined && semester !== null && semester !== "") {
+    const adminReqEmail = req.headers['x-user-email'] || req.body.admin_email;
+    const isFreeCoursePlan = !isPlatformSuperAdmin(adminReqEmail, null) && (await getAdminActivePlan(adminReqEmail)) === 'free';
+
+    if (!isFreeCoursePlan && semester !== undefined && semester !== null && semester !== "") {
       // Auto-Expand: fetch sections for this semester
       const { data: secs } = await supabase.from('sections').select('name').eq('semester', Number(semester));
       if (secs && secs.length > 0) {
@@ -652,7 +844,9 @@ exports.post_api_admin_add_course = async (req, res) => {
     const adminEmail = req.headers['x-user-email'] || req.body.admin_email;
     const adminId = req.headers['x-user-id'] || req.body.admin_id;
     if (adminEmail || adminId) {
-      insertedIds.forEach(id => addEntityToWorkspace(adminId, adminEmail, 'course', id));
+      for (const id of insertedIds) {
+        await addWorkspaceMember(adminId, adminEmail, 'course_ids', id);
+      }
     }
     console.log("✅ Courses added IDs:", insertedIds);
     res.json({ success: true, course_ids: insertedIds, parent_course_id: parentId });
@@ -794,7 +988,7 @@ exports.get_api_admin_courses = async (req, res) => {
   try {
     const { data, error } = await supabase
       .from('courses')
-      .select('course_id, course_name, section_name, description, credit_hours, teacher_id, status, category, created_at, teachers!teacher_id(name)')
+      .select('course_id, course_name, section_name, description, credit_hours, teacher_id, schedule, duration, status, category, student_feedback_enabled, student_feedback_window_start, student_feedback_window_end, created_at, teachers!teacher_id(name)')
       .order('course_id', { ascending: false });
 
     if (error) {
@@ -1118,6 +1312,30 @@ exports.delete_api_admin_remove_enrollment_id = async (req, res) => {
 
 };
 
+exports.get_api_admin_fee_challans_settings = async (req, res) => {
+  try {
+    const reqEmail = req.headers['x-user-email'];
+    const reqId = req.headers['x-user-id'];
+    const settings = await getWorkspaceChallanSettings(reqId, reqEmail);
+    res.json({ success: true, settings });
+  } catch (err) {
+    console.error('Get challan settings error:', err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+exports.post_api_admin_fee_challans_settings = async (req, res) => {
+  try {
+    const reqEmail = req.headers['x-user-email'];
+    const reqId = req.headers['x-user-id'];
+    const settings = await updateWorkspaceChallanSettings(reqId, reqEmail, req.body || {});
+    res.json({ success: true, settings });
+  } catch (err) {
+    console.error('Update challan settings error:', err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
 exports.get_api_admin_fee_challans = async (req, res) => {
 
   try {
@@ -1128,7 +1346,37 @@ exports.get_api_admin_fee_challans = async (req, res) => {
 
     if (error) throw error;
 
-    const challans = (data || []).map(parseChallanRow);
+    let challans = (data || []).map(parseChallanRow);
+
+    const reqEmail = req.headers['x-user-email'];
+    const reqId = req.headers['x-user-id'];
+    if (!isPlatformSuperAdmin(reqEmail, null) && (reqEmail || reqId)) {
+      const ws = await resolveWorkspaceMembers(reqId, reqEmail);
+      const allowedStudents = new Set(ws.studentIds.map(Number));
+      if (ws.courseIds.length > 0) {
+        const { data: enr } = await supabase.from('enrollments').select('student_id').in('course_id', ws.courseIds);
+        (enr || []).forEach(e => { if (e.student_id) allowedStudents.add(Number(e.student_id)); });
+      }
+      challans = challans.filter(c => allowedStudents.has(Number(c.student_id)));
+    }
+
+    const missingStudentIds = [...new Set(challans.map(c => Number(c.student_id)).filter(Boolean))];
+    if (missingStudentIds.length > 0) {
+      const { data: studentRows } = await supabase
+        .from('students')
+        .select('student_id, name, email')
+        .in('student_id', missingStudentIds);
+      const studentMap = new Map((studentRows || []).map(s => [Number(s.student_id), s]));
+      challans = challans.map(c => {
+        const st = studentMap.get(Number(c.student_id));
+        return {
+          ...c,
+          student_name: c.student_name || (c.details && c.details.student_name) || (st && st.name) || '',
+          student_email: c.student_email || (c.details && c.details.student_email) || (st && st.email) || '',
+        };
+      });
+    }
+
     res.json({ success: true, challans });
   } catch (err) {
     console.error('List fee challans error:', err.message);
@@ -1140,16 +1388,44 @@ exports.get_api_admin_fee_challans = async (req, res) => {
 exports.post_api_admin_fee_challans_generate = async (req, res) => {
 
   try {
-    const { student_id, semester, due_date, reissue } = req.body || {};
+    const { student_id, semester, billing_period, due_date, reissue, custom_amount } = req.body || {};
     if (!student_id) {
       return res.status(400).json({ success: false, error: 'student_id is required' });
+    }
+
+    const reqEmail = req.headers['x-user-email'];
+    const reqId = req.headers['x-user-id'];
+    let workspaceSettings = null;
+    let workspaceCourseIds = null;
+
+    if (reqEmail || reqId) {
+      workspaceSettings = await getWorkspaceChallanSettings(reqId, reqEmail);
+      const ws = await resolveWorkspaceMembers(reqId, reqEmail);
+      workspaceCourseIds = ws.courseIds;
+      if (!isPlatformSuperAdmin(reqEmail, null)) {
+        const allowedStudents = new Set(ws.studentIds.map(Number));
+        if (ws.courseIds.length > 0) {
+          const { data: enr } = await supabase.from('enrollments').select('student_id').in('course_id', ws.courseIds);
+          (enr || []).forEach(e => { if (e.student_id) allowedStudents.add(Number(e.student_id)); });
+        }
+        if (!allowedStudents.has(Number(student_id))) {
+          return res.status(403).json({ success: false, error: 'Student does not belong to your workspace' });
+        }
+      }
+    } else {
+      const wsMatch = await findWorkspaceByStudentId(student_id);
+      if (wsMatch) workspaceSettings = wsMatch.challanSettings;
     }
 
     const challan = await issueFeeChallan({
       studentId: student_id,
       semester,
+      billingPeriod: billing_period || semester,
       dueDate: due_date,
-      reissue: Boolean(reissue)
+      reissue: Boolean(reissue),
+      customAmount: custom_amount,
+      workspaceSettings,
+      workspaceCourseIds,
     });
 
     res.json({ success: true, challan });
@@ -1163,14 +1439,40 @@ exports.post_api_admin_fee_challans_generate = async (req, res) => {
 exports.post_api_admin_fee_challans_generate_bulk = async (req, res) => {
 
   try {
-    const { semester, due_date, reissue } = req.body || {};
-    const { data: enrollments, error } = await supabase
-      .from('enrollments')
-      .select('student_id');
+    const { semester, billing_period, due_date, reissue, custom_amount } = req.body || {};
+    const reqEmail = req.headers['x-user-email'];
+    const reqId = req.headers['x-user-id'];
+    const isMaster = isPlatformSuperAdmin(reqEmail, null);
 
-    if (error) throw error;
+    let workspaceSettings = null;
+    let workspaceCourseIds = null;
+    let studentIds = [];
 
-    const studentIds = [...new Set((enrollments || []).map(e => e.student_id).filter(Boolean))];
+    if (!isMaster && (reqEmail || reqId)) {
+      workspaceSettings = await getWorkspaceChallanSettings(reqId, reqEmail);
+      const ws = await resolveWorkspaceMembers(reqId, reqEmail);
+      workspaceCourseIds = ws.courseIds;
+      const studentSet = new Set(ws.studentIds.map(Number).filter(Boolean));
+      if (ws.courseIds.length > 0) {
+        const { data: enrollments, error } = await supabase
+          .from('enrollments')
+          .select('student_id')
+          .in('course_id', ws.courseIds);
+        if (error) throw error;
+        (enrollments || []).forEach(e => { if (e.student_id) studentSet.add(Number(e.student_id)); });
+      }
+      studentIds = Array.from(studentSet);
+    } else {
+      if (reqEmail || reqId) {
+        workspaceSettings = await getWorkspaceChallanSettings(reqId, reqEmail);
+      }
+      const { data: enrollments, error } = await supabase
+        .from('enrollments')
+        .select('student_id');
+      if (error) throw error;
+      studentIds = [...new Set((enrollments || []).map(e => e.student_id).filter(Boolean))];
+    }
+
     const issued = [];
     const skipped = [];
 
@@ -1179,8 +1481,12 @@ exports.post_api_admin_fee_challans_generate_bulk = async (req, res) => {
         const challan = await issueFeeChallan({
           studentId,
           semester,
+          billingPeriod: billing_period || semester,
           dueDate: due_date,
-          reissue: Boolean(reissue)
+          reissue: Boolean(reissue),
+          customAmount: custom_amount,
+          workspaceSettings,
+          workspaceCourseIds,
         });
         issued.push(challan);
       } catch (err) {
@@ -1271,10 +1577,17 @@ exports.get_api_admin_enrollment_requests = async (req, res) => {
       coursesById = new Map((courses || []).map(c => [String(c.course_id), c.course_name]));
     }
 
-    const rows = (requests || []).map(r => ({
+    let rows = (requests || []).map(r => ({
       ...r,
       course_name: r.course_name || coursesById.get(String(r.course_id)) || 'Unknown'
     }));
+
+    const reqEmail = req.headers['x-user-email'];
+    const reqId = req.headers['x-user-id'];
+    if (!isPlatformSuperAdmin(reqEmail, null) && (reqEmail || reqId)) {
+      const wsCourseIds = await resolveWorkspaceCourseIds(reqId, reqEmail);
+      rows = rows.filter(r => wsCourseIds.includes(Number(r.course_id)));
+    }
 
     res.json({ success: true, requests: rows });
   } catch (err) {
@@ -1282,6 +1595,46 @@ exports.get_api_admin_enrollment_requests = async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 
+};
+
+exports.get_api_admin_pending_invitations = async (req, res) => {
+  try {
+    const reqEmail = req.headers['x-user-email'];
+    const reqId = req.headers['x-user-id'];
+    const isMaster = isPlatformSuperAdmin(reqEmail, null);
+    const wsCourseIds = isMaster ? [] : await resolveWorkspaceCourseIds(reqId, reqEmail);
+
+    const invitations = await security.listPendingStudentInvitations(wsCourseIds, isMaster);
+    const courseIds = [...new Set(invitations.map(i => i.course_id).filter(Boolean))];
+    let coursesById = new Map();
+    if (courseIds.length > 0) {
+      const { data: courses } = await supabase
+        .from('courses')
+        .select('course_id, course_name')
+        .in('course_id', courseIds);
+      coursesById = new Map((courses || []).map(c => [Number(c.course_id), c.course_name]));
+    }
+
+    const enriched = invitations.map(i => ({
+      ...i,
+      course_name: i.course_id ? (coursesById.get(Number(i.course_id)) || `Course #${i.course_id}`) : 'General Workspace Invite',
+    }));
+
+    res.json({ success: true, invitations: enriched });
+  } catch (err) {
+    console.error('Get pending invitations error:', err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+exports.delete_api_admin_pending_invitation = async (req, res) => {
+  try {
+    await security.revokeStudentInvitation(req.params.token);
+    res.json({ success: true, message: 'Invitation revoked' });
+  } catch (err) {
+    console.error('Revoke invitation error:', err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
 };
 
 exports.post_api_admin_enrollment_request_requestId_approve = async (req, res) => {

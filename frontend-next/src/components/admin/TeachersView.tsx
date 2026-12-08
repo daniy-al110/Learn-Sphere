@@ -87,6 +87,7 @@ export default function TeachersView() {
     }
   }
 
+  const { degreesEnabled } = getActivePlanConfig();
   if (form) {
     const editing = Boolean(form.id);
     return (
@@ -111,27 +112,29 @@ export default function TeachersView() {
                   onChange={(e) => setForm({ ...form, email: e.target.value })} className={FIELD} style={NO_MARGIN} />
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <label className="block text-gray-700 text-sm font-semibold mb-2">Degree Program *</label>
-                <select value={form.degree_program} onChange={(e) => setForm({ ...form, degree_program: e.target.value })} className={FIELD} style={NO_MARGIN}>
-                  <option value="BS">BS</option>
-                  <option value="MS">MS</option>
-                  <option value="PhD">PhD</option>
-                </select>
+            {degreesEnabled && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-gray-700 text-sm font-semibold mb-2">Degree Program *</label>
+                  <select value={form.degree_program} onChange={(e) => setForm({ ...form, degree_program: e.target.value })} className={FIELD} style={NO_MARGIN}>
+                    <option value="BS">BS</option>
+                    <option value="MS">MS</option>
+                    <option value="PhD">PhD</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-gray-700 text-sm font-semibold mb-2">Department *</label>
+                  <select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={FIELD} style={NO_MARGIN}>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="Software Engineering">Software Engineering</option>
+                    <option value="Electrical Engineering">Electrical Engineering</option>
+                    <option value="Business Administration">Business Administration</option>
+                  </select>
+                </div>
               </div>
-              <div>
-                <label className="block text-gray-700 text-sm font-semibold mb-2">Department *</label>
-                <select value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={FIELD} style={NO_MARGIN}>
-                  <option value="Computer Science">Computer Science</option>
-                  <option value="Software Engineering">Software Engineering</option>
-                  <option value="Electrical Engineering">Electrical Engineering</option>
-                  <option value="Business Administration">Business Administration</option>
-                </select>
-              </div>
-            </div>
-            <div className="rounded-lg p-4 flex items-start gap-3" style={{ backgroundColor: "#fff0f2", border: "1px solid #fcd0d7" }}>
-              <div className="text-sm" style={{ color: "#c62a47" }}>
+            )}
+            <div className="rounded-lg p-4 flex items-start gap-3" style={{ backgroundColor: "#f0fdfa", border: "1px solid #99f6e4" }}>
+              <div className="text-sm" style={{ color: "#0f766e" }}>
                 <p className="font-semibold mb-1">Auto-Generated Credentials</p>
                 <p>An institutional email (e.g. <code>name123@lms.edu</code>) and a secure temporary password will be auto-created and sent to the personal email provided above.</p>
               </div>
@@ -139,7 +142,7 @@ export default function TeachersView() {
             <div className="pt-2 flex gap-3">
               <button type="submit" disabled={saving}
                 className={`bg-accent text-white hover:bg-accent-hover font-semibold py-2.5 px-8 rounded-lg transition cursor-pointer ${saving ? "opacity-75 cursor-not-allowed" : ""}`}
-                style={{ backgroundColor: "#e94560", width: "auto", display: "inline-block" }}>
+                style={{ backgroundColor: "#0d9488", width: "auto", display: "inline-block" }}>
                 <span>{saving ? <><SubmitSpinner />Saving...</> : editing ? "Save Changes" : "Add Teacher"}</span>
               </button>
               <button type="button" onClick={() => setForm(null)} className="py-2.5 px-6 rounded-lg font-semibold border transition cursor-pointer"
@@ -154,17 +157,25 @@ export default function TeachersView() {
     );
   }
 
+  const teacherLimitReached = teachers.data.length >= getActivePlanConfig().maxTeachers;
+
   return (
     <div id="teachers">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-bold text-gray-800" style={NO_MARGIN}>Teachers Management</h1>
-        <AddButton onClick={() => setForm(BLANK)}>{PLUS_ICON}Add New Teacher</AddButton>
+        <AddButton
+          disabled={teacherLimitReached}
+          title={teacherLimitReached ? "Teacher seat limit reached for your current plan. Upgrade at /admin/plan." : undefined}
+          onClick={() => setForm(BLANK)}
+        >
+          {teacherLimitReached ? "Teacher Limit Reached" : <>{PLUS_ICON}Add New Teacher</>}
+        </AddButton>
       </div>
       <div className="bg-white rounded-xl shadow-md border border-gray-100 p-6">
         <h2 className="text-xl font-bold text-gray-800 mb-4">
           {teachers.loading ? "All Teachers" : `All Teachers (${filtered.length})`}
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-5">
+        <div className={`grid grid-cols-1 ${degreesEnabled ? "md:grid-cols-4" : "md:grid-cols-2"} gap-4 mb-5`}>
           <div>
             <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Name</label>
             <input type="text" value={nameQ} onChange={(e) => setNameQ(e.target.value)} placeholder="Search by name..."
@@ -175,25 +186,29 @@ export default function TeachersView() {
             <input type="text" value={emailQ} onChange={(e) => setEmailQ(e.target.value)} placeholder="Search by email..."
               className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN} />
           </div>
-          <div>
-            <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Degree</label>
-            <select value={degreeQ} onChange={(e) => setDegreeQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
-              <option value="">All Degrees</option>
-              <option value="BS">BS</option>
-              <option value="MS">MS</option>
-              <option value="PhD">PhD</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Department</label>
-            <select value={deptQ} onChange={(e) => setDeptQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
-              <option value="">All Departments</option>
-              <option value="Computer Science">Computer Science</option>
-              <option value="Software Engineering">Software Engineering</option>
-              <option value="Electrical Engineering">Electrical Engineering</option>
-              <option value="Business Administration">Business Administration</option>
-            </select>
-          </div>
+          {degreesEnabled && (
+            <>
+              <div>
+                <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Degree</label>
+                <select value={degreeQ} onChange={(e) => setDegreeQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
+                  <option value="">All Degrees</option>
+                  <option value="BS">BS</option>
+                  <option value="MS">MS</option>
+                  <option value="PhD">PhD</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-600 mb-1">Filter by Department</label>
+                <select value={deptQ} onChange={(e) => setDeptQ(e.target.value)} className="w-full px-4 py-2 border rounded-lg focus:outline-hidden focus:border-accent" style={NO_MARGIN}>
+                  <option value="">All Departments</option>
+                  <option value="Computer Science">Computer Science</option>
+                  <option value="Software Engineering">Software Engineering</option>
+                  <option value="Electrical Engineering">Electrical Engineering</option>
+                  <option value="Business Administration">Business Administration</option>
+                </select>
+              </div>
+            </>
+          )}
         </div>
         <div className="overflow-x-auto">
           <table id="teacherTable" className="min-w-full">
@@ -214,7 +229,7 @@ export default function TeachersView() {
                   <tr key={String(t.teacher_id)} className={rowClass(idx)}>
                     <td className="px-6 py-3 text-sm font-bold text-gray-800">
                       <div className="flex items-center gap-2">
-                        <Avatar letter={(t.name || "T").charAt(0)} bg="linear-gradient(135deg,#e94560,#ff5c77)" />
+                        <Avatar letter={(t.name || "T").charAt(0)} bg="linear-gradient(135deg,#0d9488,#0f766e)" />
                         {t.name || "-"}
                       </div>
                     </td>

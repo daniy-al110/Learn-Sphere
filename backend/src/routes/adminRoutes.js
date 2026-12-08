@@ -9,6 +9,7 @@ router.get('/teachers', adminController.get_api_admin_teachers);
 router.post('/update-teacher', adminController.post_api_admin_update_teacher);
 router.delete('/remove-teacher/:id', adminController.delete_api_admin_remove_teacher_id);
 router.post('/add-student', adminController.post_api_admin_add_student);
+router.post('/invite-student', adminController.post_api_admin_invite_student);
 router.get('/students', adminController.get_api_admin_students);
 router.post('/update-student', adminController.post_api_admin_update_student);
 router.delete('/remove-student/:id', adminController.delete_api_admin_remove_student_id);
@@ -27,6 +28,8 @@ router.post('/open-enrollment-window', adminController.post_api_admin_open_enrol
 router.get('/enrollments', adminController.get_api_admin_enrollments);
 router.delete('/remove-enrollment/:id', adminController.delete_api_admin_remove_enrollment_id);
 router.get('/fee-challans', adminController.get_api_admin_fee_challans);
+router.get('/fee-challans/settings', adminController.get_api_admin_fee_challans_settings);
+router.post('/fee-challans/settings', adminController.post_api_admin_fee_challans_settings);
 router.post('/fee-challans/generate', adminController.post_api_admin_fee_challans_generate);
 router.post('/fee-challans/generate-bulk', adminController.post_api_admin_fee_challans_generate_bulk);
 router.post('/reviews/activate-all', adminController.post_api_admin_reviews_activate_all);
@@ -36,6 +39,8 @@ router.post('/student-reviews/close-all', adminController.post_api_admin_student
 router.get('/enrollment-requests', adminController.get_api_admin_enrollment_requests);
 router.post('/enrollment-request/:requestId/approve', adminController.post_api_admin_enrollment_request_requestId_approve);
 router.post('/enrollment-request/:requestId/reject', adminController.post_api_admin_enrollment_request_requestId_reject);
+router.get('/pending-invitations', adminController.get_api_admin_pending_invitations);
+router.delete('/pending-invitations/:token', adminController.delete_api_admin_pending_invitation);
 router.get('/registration-windows', adminController.get_api_admin_registration_windows);
 router.post('/registration-windows', adminController.post_api_admin_registration_windows);
 router.delete('/registration-windows/:id', adminController.delete_api_admin_registration_windows_id);

@@ -26,18 +26,23 @@ export async function fetchOpenEnrollmentWindow(): Promise<OpenEnrollmentWindow 
   return res.body.window || null;
 }
 
-/** All courses (used by the catalog and to read feedback-window flags). */
-export async function fetchAllCourses(): Promise<Course[] | null> {
-  const res = await apiFetch<Reply<{ courses?: Course[] }>>("/api/admin/courses");
+/** Workspace-scoped courses available to the student (also carries feedback-window flags). */
+export async function fetchAllCourses(studentId?: string): Promise<Course[] | null> {
+  let id = studentId;
+  if (!id && typeof window !== "undefined") {
+    id = localStorage.getItem("userId") || sessionStorage.getItem("userId") || "";
+  }
+  const path = id ? `/api/student/${id}/courses` : "/api/admin/courses";
+  const res = await apiFetch<Reply<{ courses?: Course[] }>>(path);
   if (!res.body.success || !Array.isArray(res.body.courses)) return null;
   return res.body.courses;
 }
 
-/** The old page pulled every enrollment and filtered by student id client-side; kept as is. */
+/** Student's own enrollments (scoped to this student). */
 export async function fetchMyAdminEnrollments(studentId: string): Promise<Enrollment[] | null> {
-  const res = await apiFetch<Reply<{ enrollments?: Enrollment[] }>>("/api/admin/enrollments");
+  const res = await apiFetch<Reply<{ enrollments?: Enrollment[] }>>(`/api/student/enrollments/${studentId}`);
   if (!res.body.success) return null;
-  return (res.body.enrollments || []).filter((e) => String(e.student_id) === String(studentId));
+  return res.body.enrollments || [];
 }
 
 export async function enrollStudent(studentId: number, courseId: number) {
@@ -201,9 +206,9 @@ export async function fetchPendingTaskCount(studentId: string): Promise<number> 
   let pending = 0;
   try {
     const a = await apiFetch<Reply<{ assignments?: Assignment[] }>>(`/api/student/${studentId}/assignments`);
-    if (a.body.success) pending += (a.body.assignments || []).length;
-    const q = await apiFetch<Reply<{ quizzes?: QuizSummary[] }>>("/api/student/quizzes");
-    if (q.body.success) pending += (q.body.quizzes || []).length;
+    if (a.body.success) pending += (a.body.assignments || []).filter((item) => item.status !== "submitted").length;
+    const q = await apiFetch<Reply<{ quizzes?: QuizSummary[] }>>(`/api/student/${studentId}/quizzes`);
+    if (q.body.success) pending += (q.body.quizzes || []).filter((item) => !item.submitted_at).length;
   } catch {
     /* original swallowed errors here */
   }

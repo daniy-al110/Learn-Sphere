@@ -30,9 +30,9 @@ export default function LandingNavbar({ onStartClass }: LandingNavbarProps) {
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-200 ${
         scrolled
-          ? "bg-slate-950/80 backdrop-blur-xl border-b border-white/10 shadow-lg py-3.5"
+          ? "bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 py-3"
           : "bg-transparent py-5"
       }`}
     >
@@ -40,19 +40,17 @@ export default function LandingNavbar({ onStartClass }: LandingNavbarProps) {
         <div className="flex items-center justify-between">
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="relative w-10 h-10 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-600 p-0.5 shadow-md shadow-pink-500/25 group-hover:scale-105 transition-transform">
-              <div className="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
-                <GraduationCap className="w-5 h-5 text-pink-400 group-hover:text-pink-300 transition-colors" />
-              </div>
+            <div className="w-9 h-9 rounded-lg bg-teal-600 flex items-center justify-center">
+              <GraduationCap className="w-5 h-5 text-white" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xl font-extrabold text-white tracking-tight">LearnSphere</span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-pink-500/20 text-pink-400 border border-pink-500/30">
+                <span className="text-lg font-extrabold text-[#18181B] dark:text-[#FAFAF9] tracking-tight">LearnSphere</span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-600/10 text-teal-700 dark:text-teal-400 border border-teal-600/20">
                   LMS
                 </span>
               </div>
-              <p className="text-[10px] text-slate-400 tracking-wider uppercase font-medium">
+              <p className="text-[10px] text-zinc-500 dark:text-zinc-400 tracking-wider uppercase font-medium">
                 Academic Cloud System
               </p>
             </div>
@@ -63,42 +61,42 @@ export default function LandingNavbar({ onStartClass }: LandingNavbarProps) {
             <button
               type="button"
               onClick={() => scrollToSection("features")}
-              className="text-sm font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+              className="text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:text-[#18181B] dark:hover:text-white transition-colors cursor-pointer"
             >
               Features
             </button>
             <button
               type="button"
               onClick={() => scrollToSection("roles")}
-              className="text-sm font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+              className="text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:text-[#18181B] dark:hover:text-white transition-colors cursor-pointer"
             >
               Role Portals
             </button>
             <button
               type="button"
               onClick={() => scrollToSection("curriculum")}
-              className="text-sm font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+              className="text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:text-[#18181B] dark:hover:text-white transition-colors cursor-pointer"
             >
               Courses
             </button>
             <button
               type="button"
               onClick={() => scrollToSection("pricing")}
-              className="text-sm font-medium text-slate-300 hover:text-pink-400 transition-colors cursor-pointer"
+              className="text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:text-teal-600 dark:hover:text-teal-400 transition-colors cursor-pointer"
             >
               Pricing
             </button>
             <button
               type="button"
               onClick={() => scrollToSection("metrics")}
-              className="text-sm font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+              className="text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:text-[#18181B] dark:hover:text-white transition-colors cursor-pointer"
             >
               Performance
             </button>
             <button
               type="button"
               onClick={() => scrollToSection("faq")}
-              className="text-sm font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+              className="text-sm font-medium text-zinc-600 dark:text-zinc-300 hover:text-[#18181B] dark:hover:text-white transition-colors cursor-pointer"
             >
               FAQ
             </button>
@@ -110,16 +108,15 @@ export default function LandingNavbar({ onStartClass }: LandingNavbarProps) {
               <button
                 type="button"
                 onClick={onStartClass}
-                className="relative inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black text-white bg-gradient-to-r from-pink-500 via-rose-500 to-indigo-600 hover:from-pink-600 hover:to-indigo-700 shadow-md shadow-pink-500/30 hover:shadow-lg hover:scale-[1.02] border border-white/20 transition-all cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-zinc-800 dark:text-zinc-100 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 transition-colors cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 text-pink-400" />
                 <span>Register Academy & Start Class</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => scrollToSection("auth-section")}
-              className="relative inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-pink-500 via-rose-500 to-pink-600 hover:from-pink-600 hover:to-rose-600 shadow-[0_4px_20px_rgba(233,69,96,0.35)] hover:shadow-[0_6px_25px_rgba(233,69,96,0.5)] transition-all cursor-pointer active:scale-95"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 transition-colors cursor-pointer"
             >
               <User className="w-4 h-4" />
               <span>Log In</span>
@@ -132,7 +129,7 @@ export default function LandingNavbar({ onStartClass }: LandingNavbarProps) {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="p-2 rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-[#18181B] dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               aria-label="Toggle Navigation Menu"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -143,46 +140,46 @@ export default function LandingNavbar({ onStartClass }: LandingNavbarProps) {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-slate-950/95 backdrop-blur-2xl border-b border-white/10 px-4 pt-3 pb-6 space-y-3 animate-in slide-in-from-top-4 duration-200">
+        <div className="md:hidden bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 px-4 pt-3 pb-6 space-y-3 animate-in slide-in-from-top-4 duration-200">
           <button
             type="button"
             onClick={() => scrollToSection("features")}
-            className="block w-full text-left py-2 text-base font-medium text-slate-300 hover:text-white"
+            className="block w-full text-left py-2 text-base font-medium text-zinc-300 hover:text-white"
           >
             Features
           </button>
           <button
             type="button"
             onClick={() => scrollToSection("roles")}
-            className="block w-full text-left py-2 text-base font-medium text-slate-300 hover:text-white"
+            className="block w-full text-left py-2 text-base font-medium text-zinc-300 hover:text-white"
           >
             Role Portals
           </button>
           <button
             type="button"
             onClick={() => scrollToSection("curriculum")}
-            className="block w-full text-left py-2 text-base font-medium text-slate-300 hover:text-white"
+            className="block w-full text-left py-2 text-base font-medium text-zinc-300 hover:text-white"
           >
             Courses
           </button>
           <button
             type="button"
             onClick={() => scrollToSection("pricing")}
-            className="block w-full text-left py-2 text-base font-medium text-slate-300 hover:text-white"
+            className="block w-full text-left py-2 text-base font-medium text-zinc-300 hover:text-white"
           >
             Pricing
           </button>
           <button
             type="button"
             onClick={() => scrollToSection("metrics")}
-            className="block w-full text-left py-2 text-base font-medium text-slate-300 hover:text-white"
+            className="block w-full text-left py-2 text-base font-medium text-zinc-300 hover:text-white"
           >
             Performance
           </button>
           <button
             type="button"
             onClick={() => scrollToSection("faq")}
-            className="block w-full text-left py-2 text-base font-medium text-slate-300 hover:text-white"
+            className="block w-full text-left py-2 text-base font-medium text-zinc-300 hover:text-white"
           >
             FAQ
           </button>
@@ -194,16 +191,16 @@ export default function LandingNavbar({ onStartClass }: LandingNavbarProps) {
                   setMobileMenuOpen(false);
                   onStartClass();
                 }}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-bold text-pink-300 bg-pink-500/10 border border-pink-500/30 shadow-md"
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-bold text-teal-300 bg-teal-500/10 border border-teal-500/30 shadow-md"
               >
-                <Sparkles className="w-4 h-4 text-pink-400" />
+                <Sparkles className="w-4 h-4 text-teal-400" />
                 <span>Create Class Free</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => scrollToSection("auth-section")}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-white bg-gradient-to-r from-pink-500 to-rose-600 shadow-md"
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-white bg-gradient-to-r bg-teal-600 shadow-md"
             >
               <span>Log In to Portal</span>
               <ArrowRight className="w-4 h-4" />

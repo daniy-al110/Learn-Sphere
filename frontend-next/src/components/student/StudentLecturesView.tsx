@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { toast } from "@/lib/toast-store";
 import { useSession } from "@/hooks/useSession";
-import { API_BASE_URL } from "@/lib/config";
+import { apiFetch } from "@/lib/api";
 import { Icon } from "../layout/icons";
 
 interface Course {
@@ -48,11 +48,9 @@ export default function StudentLecturesView() {
 
   async function fetchCourses() {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/admin/enrollments`);
-      const data = await res.json();
-      if (data.success && data.enrollments) {
-        const studentEnrollments = data.enrollments.filter((e: any) => String(e.student_id) === String(session.userId));
-        setCourses(studentEnrollments);
+      const res = await apiFetch<{ success?: boolean; enrollments?: Course[] }>(`/api/student/enrollments/${session.userId}`);
+      if (res.body.success && res.body.enrollments) {
+        setCourses(res.body.enrollments);
       }
     } catch (err) {
       toast.error("Failed to load courses");
@@ -64,10 +62,9 @@ export default function StudentLecturesView() {
   async function fetchLectures(courseId: number) {
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/api/lectures?course_id=${courseId}`);
-      const data = await res.json();
-      if (data.success) {
-        setLectures(data.lectures);
+      const res = await apiFetch<{ success?: boolean; lectures?: Lecture[] }>(`/api/lectures?course_id=${courseId}`);
+      if (res.body.success) {
+        setLectures(res.body.lectures || []);
       } else {
         toast.error("Failed to fetch lectures");
       }

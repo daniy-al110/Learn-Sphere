@@ -25,19 +25,18 @@ export default function ScheduleView() {
       <div className="bg-white p-6 rounded-lg shadow-sm">
         <table className="w-full table-auto border-collapse">
           <thead>
-            <tr style={{ backgroundImage: "linear-gradient(to right, #fff0f2, #ffe0e5)" }}>
+            <tr style={{ backgroundImage: "linear-gradient(to right, #f0fdfa, #ccfbf1)" }}>
               <th className={TH}>Course ID</th>
               <th className={TH}>Course Name</th>
               <th className={TH}>Teacher</th>
-              <th className={TH}>Credit Hours</th>
-              <th className="border px-4 py-3 text-left font-semibold" style={{ color: "#e94560" }}>Schedule</th>
+              <th className="border px-4 py-3 text-left font-semibold" style={{ color: "#0d9488" }}>Schedule</th>
               <th className={TH}>Duration</th>
             </tr>
           </thead>
           <tbody id="studentScheduleBody">
             {loading || !data ? null : data.length === 0 ? (
               <tr>
-                <td colSpan={6} className="text-center py-4 text-gray-500">No courses scheduled.</td>
+                <td colSpan={5} className="text-center py-4 text-gray-500">No courses scheduled.</td>
               </tr>
             ) : (
               data.map((s, i) => (
@@ -45,7 +44,6 @@ export default function ScheduleView() {
                   <td className={TD}>{s.course_id}</td>
                   <td className={TD}>{s.course_name}</td>
                   <td className={TD}>{s.teacher_name || s.teacher_id || "N/A"}</td>
-                  <td className={TD}>{s.credit_hours || 3} CH</td>
                   <td className={TD}>{s.schedule || "-"}</td>
                   <td className={TD}>{s.duration || "-"}</td>
                 </tr>

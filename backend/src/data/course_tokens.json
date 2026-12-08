@@ -5,5 +5,12 @@
     "isPublicLinkEnabled": false,
     "createdAt": "2026-10-26T20:54:25.034Z",
     "updatedAt": "2026-10-26T20:54:42.031Z"
+  },
+  "33": {
+    "courseId": 33,
+    "token": "LS-tok-33-581cd0c8f3bf324ed243e844",
+    "isPublicLinkEnabled": true,
+    "createdAt": "2026-12-02T09:16:12.280Z",
+    "updatedAt": "2026-12-02T09:16:12.280Z"
   }
 }

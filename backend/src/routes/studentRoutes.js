@@ -7,10 +7,13 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 router.post('/feedback', studentController.post_api_student_feedback);
 router.post('/login', studentController.post_api_student_login);
 router.post('/signup', studentController.post_api_student_signup);
+router.get('/verify-invite', studentController.get_api_student_verify_invite);
+router.post('/complete-registration', studentController.post_api_student_complete_registration);
 router.get('/attendance/:studentId', studentController.get_api_student_attendance_studentId);
 router.get('/:studentId/quizzes', studentController.get_api_student_studentId_quizzes);
 router.get('/:studentId/assignments', studentController.get_api_student_studentId_assignments);
 router.post('/enroll', studentController.post_api_student_enroll);
+router.get('/:studentId/courses', studentController.get_api_student_studentId_courses);
 router.get('/enrollments/:studentId', studentController.get_api_student_enrollments_studentId);
 router.get('/:studentId/fee-challans', studentController.get_api_student_studentId_fee_challans);
 router.get('/quiz/:quizId/questions', studentController.get_api_student_quiz_quizId_questions);

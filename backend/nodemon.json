@@ -1,0 +1,7 @@
+{
+  "watch": ["app-server.js", "src"],
+  "ext": "js,json",
+  "ignore": ["src/data/*", "node_modules/*"],
+  "delay": "500"
+}
+

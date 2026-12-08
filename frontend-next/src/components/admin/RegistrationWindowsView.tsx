@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { Icon } from "@/components/layout/icons";
 import { useSession } from "@/hooks/useSession";
 import { API_BASE_URL } from "@/lib/config";
+import { getActivePlanConfig } from "@/lib/plans";
 import { toast, confirmDialog } from "@/lib/toast-store";
 import { useAsync } from "@/hooks/useAsync";
 import { PageHeading, EmptyState, LoadingBlock } from "@/components/student/shared";
@@ -156,6 +158,31 @@ export default function RegistrationWindowsView() {
       toast.error("Network error");
     }
   };
+
+  if (!getActivePlanConfig().degreesEnabled) {
+    return (
+      <div className="p-8 max-w-2xl">
+        <PageHeading title="Registration Windows" subtitle="Manage course registration periods for different degree programs" />
+        <div className="bg-white dark:bg-[#18181B] rounded-xl border border-zinc-200 dark:border-zinc-800 p-8 mt-6 space-y-4">
+          <div className="inline-flex items-center px-3 py-1 rounded-full bg-teal-500/10 border border-teal-500/20 text-teal-700 dark:text-teal-400 text-xs font-bold uppercase tracking-wider">
+            Paid Plan Feature
+          </div>
+          <h2 className="text-xl font-bold text-[#18181B] dark:text-white">
+            Degree Registration Windows are disabled on the Free Starter Plan
+          </h2>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Upgrade to <strong>Tuition Center</strong> or <strong>Academy Pro</strong> to configure degree-program registration windows.
+          </p>
+          <Link
+            href="/admin/plan"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold transition-colors"
+          >
+            Upgrade Academy Plan →
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-8 max-w-6xl mx-auto">
