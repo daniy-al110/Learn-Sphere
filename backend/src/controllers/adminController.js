@@ -29,7 +29,7 @@ exports.post_api_admin_signup = async (req, res) => {
     // Role 2 is regular Academy Admin (Role 1 is Super Super Admin)
     const { data: newAdmin, error: adminErr } = await supabase
       .from('admins')
-      .insert([{ name: name.trim(), email: cleanEmail, password: hashed, role_id: 1 }])
+      .insert([{ name: name.trim(), email: cleanEmail, password: hashed, role_id: 2 }])
       .select('admin_id, name, email, role_id')
       .single();
 
@@ -120,7 +120,8 @@ exports.post_api_admin_login = async (req, res) => {
 exports.post_api_admin_add_teacher = async (req, res) => {
 
   try {
-    const { name, personalEmail } = req.body;
+    const name = req.body.name;
+    const personalEmail = req.body.personalEmail || req.body.email;
     if (!name || !personalEmail)
       return res.status(400).json({ success: false, error: "Name and personalEmail are required" });
 
@@ -142,13 +143,14 @@ exports.post_api_admin_add_teacher = async (req, res) => {
         success: true,
         teacher_id: existingTeacher.teacher_id,
         existingAccount: true,
+        linked_existing: true,
         emailSent: false,
         message: "Existing teacher account linked to your workspace (no new password generated)."
       });
     }
 
-    // Generate LMS email and temporary password
-    const baseEmail = name.toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random() * 1000) + '@lms.edu';
+    // Use the provided personal email so single-account lookup works across workspaces
+    const baseEmail = cleanPersonal;
     const tempPassword = Math.random().toString(36).slice(-8);
 
     // Check if generated email already exists in Supabase
@@ -364,7 +366,8 @@ exports.delete_api_admin_remove_teacher_id = async (req, res) => {
 exports.post_api_admin_add_student = async (req, res) => {
 
   try {
-    const { name, personalEmail } = req.body;
+    const name = req.body.name;
+    const personalEmail = req.body.personalEmail || req.body.email;
 
     if (!name || !personalEmail) {
       return res.status(400).json({
@@ -414,13 +417,14 @@ exports.post_api_admin_add_student = async (req, res) => {
         success: true,
         student_id: existingStudent.student_id,
         existingAccount: true,
+        linked_existing: true,
         emailSent: false,
         message: "Existing student account linked to your workspace (no new password generated)."
       });
     }
 
-    // Generate LMS email and temporary password
-    const baseEmail = name.toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random() * 1000) + '@student.lms.edu';
+    // Use the provided personal email so single-account lookup works across workspaces
+    const baseEmail = cleanPersonal;
     const tempPassword = Math.random().toString(36).slice(-8);
 
     // Check if generated email already exists in Supabase
@@ -570,6 +574,12 @@ exports.post_api_admin_invite_student = async (req, res) => {
 exports.get_api_admin_students = async (req, res) => {
 
   try {
+    const reqEmail = req.headers['x-user-email'];
+    const reqId = req.headers['x-user-id'];
+    if (!reqEmail && !reqId) {
+      return res.status(401).json({ success: false, error: 'Authentication required' });
+    }
+
     const { data: students, error } = await supabase
       .from('students')
       .select('student_id, name, email, created_at')
@@ -621,8 +631,6 @@ exports.get_api_admin_students = async (req, res) => {
       return { ...student, assigned_courses };
     });
 
-    const reqEmail = req.headers['x-user-email'];
-    const reqId = req.headers['x-user-id'];
     const isMaster = isPlatformSuperAdmin(reqEmail, null);
     let filteredStudents = studentsWithCourses;
     if (!isMaster && (reqEmail || reqId)) {
@@ -1500,6 +1508,26 @@ exports.post_api_admin_fee_challans_generate_bulk = async (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 
+};
+
+exports.patch_api_admin_fee_challans_status = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body || {};
+    const normalized = String(status || '').toLowerCase() === 'paid' ? 'Paid' : 'Pending';
+    const { data, error } = await supabase
+      .from('fee_challans')
+      .update({ status: normalized })
+      .eq('challan_id', id)
+      .select()
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ success: false, error: 'Challan not found' });
+    res.json({ success: true, challan: parseChallanRow(data) });
+  } catch (err) {
+    console.error('Update challan status error:', err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
 };
 
 exports.post_api_admin_reviews_activate_all = async (req, res) => {

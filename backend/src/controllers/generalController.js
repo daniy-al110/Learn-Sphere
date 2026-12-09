@@ -176,7 +176,7 @@ exports.post_api_user_change_password = async (req, res) => {
   const idColMap = {
     teacher: 'teacher_id',
     student: 'student_id',
-    admin: 'id',
+    admin: 'admin_id',
   };
   const idCol = idColMap[String(role).toLowerCase()];
 

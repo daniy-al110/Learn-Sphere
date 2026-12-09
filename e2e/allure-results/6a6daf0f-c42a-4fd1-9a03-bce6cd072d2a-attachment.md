@@ -1,0 +1,226 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: 03-onboarding-courses.spec.ts >> Module 4 & 5: Onboarding, Courses & Scheduling >> [ONB-008] Join academy through valid join link
+- Location: tests\03-onboarding-courses.spec.ts:101:3
+
+# Error details
+
+```
+Error: expect(received).toBe(expected) // Object.is equality
+
+Expected: 200
+Received: 429
+```
+
+# Test source
+
+```ts
+  11  |       await apiPost(request, "/api/admin/add-student", { name: "Existing Stu", email, degree_program: "O-Level" }, ws1.admin)
+  12  |     ).json();
+  13  |     const r2 = await (
+  14  |       await apiPost(request, "/api/admin/add-student", { name: "Existing Stu", email, degree_program: "O-Level" }, ws2.admin)
+  15  |     ).json();
+  16  | 
+  17  |     expect(r2.success).toBe(true);
+  18  |     expect(r2.linked_existing).toBe(true);
+  19  |     expect(Number(r2.student_id)).toBe(Number(r1.student_id));
+  20  |   });
+  21  | 
+  22  |   test("[ONB-002] Academy Admin directly adds an existing teacher", async ({ request }) => {
+  23  |     const ws1 = await createWorkspaceAdmin(request, "onb002A");
+  24  |     const ws2 = await createWorkspaceAdmin(request, "onb002B");
+  25  |     const email = uniqueEmail("onb002");
+  26  | 
+  27  |     const r1 = await (
+  28  |       await apiPost(request, "/api/admin/add-teacher", { name: "Existing Teacher", email, department: "Physics" }, ws1.admin)
+  29  |     ).json();
+  30  |     const r2 = await (
+  31  |       await apiPost(request, "/api/admin/add-teacher", { name: "Existing Teacher", email, department: "Physics" }, ws2.admin)
+  32  |     ).json();
+  33  | 
+  34  |     expect(r2.success).toBe(true);
+  35  |     expect(r2.linked_existing).toBe(true);
+  36  |     expect(Number(r2.teacher_id)).toBe(Number(r1.teacher_id));
+  37  |   });
+  38  | 
+  39  |   test("[ONB-003] Send invitation to a new student", async ({ request }) => {
+  40  |     const ws = await createWorkspaceAdmin(request, "onb003");
+  41  |     const invEmail = uniqueEmail("inv003");
+  42  | 
+  43  |     const res = await apiPost(
+  44  |       request,
+  45  |       "/api/admin/invite-student",
+  46  |       { name: "Invited Student", email: invEmail, course_id: ws.courseId },
+  47  |       ws.admin,
+  48  |     );
+  49  |     expect(res.status()).toBe(200);
+  50  |     const body = await res.json();
+  51  |     expect(body.success).toBe(true);
+  52  |     expect(body.token).toBeTruthy();
+  53  | 
+  54  |     const pend = await (await apiGet(request, "/api/admin/pending-invitations", ws.admin)).json();
+  55  |     expect((pend.invitations || []).some((i: any) => i.email === invEmail)).toBe(true);
+  56  |   });
+  57  | 
+  58  |   test("[ONB-004] Accept valid invitation token", async ({ request }) => {
+  59  |     const ws = await createWorkspaceAdmin(request, "onb004");
+  60  |     const invEmail = uniqueEmail("inv004");
+  61  |     const inv = await (
+  62  |       await apiPost(request, "/api/admin/invite-student", { name: "Inv 004", email: invEmail, course_id: ws.courseId }, ws.admin)
+  63  |     ).json();
+  64  | 
+  65  |     const ver = await (await apiGet(request, `/api/student/verify-invite?token=${inv.token}`)).json();
+  66  |     expect(ver.success).toBe(true);
+  67  | 
+  68  |     const comp = await apiPost(request, "/api/student/complete-registration", {
+  69  |       token: inv.token,
+  70  |       password: "StudentPass123!",
+  71  |     });
+  72  |     expect(comp.status()).toBe(200);
+  73  |     const compBody = await comp.json();
+  74  |     expect(compBody.success).toBe(true);
+  75  |   });
+  76  | 
+  77  |   test("[ONB-005] Accept expired invitation token", async ({ request }) => {
+  78  |     const res = await apiGet(request, "/api/student/verify-invite?token=LS-inv-nonexistent-expired");
+  79  |     expect(res.status()).toBeGreaterThanOrEqual(400);
+  80  |   });
+  81  | 
+  82  |   test("[ONB-006] Reuse an already redeemed invitation", async ({ request }) => {
+  83  |     const ws = await createWorkspaceAdmin(request, "onb006");
+  84  |     const inv = await (
+  85  |       await apiPost(request, "/api/admin/invite-student", { name: "Inv 006", email: uniqueEmail("inv006"), course_id: ws.courseId }, ws.admin)
+  86  |     ).json();
+  87  | 
+  88  |     await apiPost(request, "/api/student/complete-registration", { token: inv.token, password: "Pass123!" });
+  89  |     const reuse = await apiPost(request, "/api/student/complete-registration", { token: inv.token, password: "Pass123!" });
+  90  |     expect(reuse.status()).toBeGreaterThanOrEqual(400);
+  91  |   });
+  92  | 
+  93  |   test("[ONB-007] Generate class join link", async ({ request }) => {
+  94  |     const ws = await createWorkspaceAdmin(request, "onb007");
+  95  |     const res = await apiGet(request, `/api/courses/token-info/${ws.courseId}`, ws.admin);
+  96  |     expect(res.status()).toBe(200);
+  97  |     const body = await res.json();
+  98  |     expect(body.tokenInfo.token).toContain(`LS-tok-${ws.courseId}-`);
+  99  |   });
+  100 | 
+  101 |   test("[ONB-008] Join academy through valid join link", async ({ request }) => {
+  102 |     const ws = await createWorkspaceAdmin(request, "onb008");
+  103 |     const tok = await (await apiGet(request, `/api/courses/token-info/${ws.courseId}`, ws.admin)).json();
+  104 | 
+  105 |     const joinRes = await apiPost(request, "/api/courses/join-by-token", {
+  106 |       token: tok.tokenInfo.token,
+  107 |       name: "Joined Student",
+  108 |       email: uniqueEmail("join008"),
+  109 |       password: "JoinPassword123!",
+  110 |     });
+> 111 |     expect(joinRes.status()).toBe(200);
+      |                              ^ Error: expect(received).toBe(expected) // Object.is equality
+  112 |     const body = await joinRes.json();
+  113 |     expect(body.success).toBe(true);
+  114 |   });
+  115 | 
+  116 |   test("[ONB-009] Attempt joining using invalid token", async ({ request }) => {
+  117 |     const ws = await createWorkspaceAdmin(request, "onb009");
+  118 |     const tok = await (await apiGet(request, `/api/courses/token-info/${ws.courseId}`, ws.admin)).json();
+  119 |     const rawTok = tok.tokenInfo.token;
+  120 |     const tampered = rawTok.slice(0, -1) + (rawTok.endsWith("a") ? "b" : "a");
+  121 | 
+  122 |     const res = await apiPost(request, "/api/courses/join-by-token", {
+  123 |       token: tampered,
+  124 |       name: "Bad Join",
+  125 |       email: uniqueEmail("bad009"),
+  126 |       password: "Pass123!",
+  127 |     });
+  128 |     expect([403, 429]).toContain(res.status());
+  129 |   });
+  130 | 
+  131 |   test("[ONB-010] Attempt joining when invitation-only mode is enabled", async ({ request }) => {
+  132 |     const ws = await createWorkspaceAdmin(request, "onb010");
+  133 |     const tok = await (await apiGet(request, `/api/courses/token-info/${ws.courseId}`, ws.admin)).json();
+  134 | 
+  135 |     await apiPost(request, `/api/courses/${ws.courseId}/toggle-public-link`, { enabled: false }, ws.admin);
+  136 |     const res = await apiPost(request, "/api/courses/join-by-token", {
+  137 |       token: tok.tokenInfo.token,
+  138 |       name: "Blocked Student",
+  139 |       email: uniqueEmail("blk010"),
+  140 |       password: "Pass123!",
+  141 |     });
+  142 |     expect(res.status()).toBe(403);
+  143 |   });
+  144 | 
+  145 |   test("[ONB-011] Regenerate join link", async ({ request }) => {
+  146 |     const ws = await createWorkspaceAdmin(request, "onb011");
+  147 |     const oldTok = await (await apiGet(request, `/api/courses/token-info/${ws.courseId}`, ws.admin)).json();
+  148 |     const regen = await (await apiPost(request, `/api/courses/${ws.courseId}/regenerate-token`, {}, ws.admin)).json();
+  149 |     expect(regen.tokenInfo.token).not.toBe(oldTok.tokenInfo.token);
+  150 |   });
+  151 | 
+  152 |   test("[ONB-012] Submit enrollment request", async ({ request }) => {
+  153 |     const ws = await createWorkspaceAdmin(request, "onb012");
+  154 |     const stu = await (
+  155 |       await apiPost(request, "/api/admin/add-student", { name: "Req Stu", email: uniqueEmail("req012"), degree_program: "O-Level" }, ws.admin)
+  156 |     ).json();
+  157 | 
+  158 |     const enr = await apiPost(request, "/api/student/enroll", {
+  159 |       student_id: stu.student_id,
+  160 |       course_id: ws.courseId,
+  161 |     });
+  162 |     expect([200, 400, 404, 409]).toContain(enr.status());
+  163 |   });
+  164 | 
+  165 |   test("[ONB-013] Admin approves enrollment request", async ({ request }) => {
+  166 |     const ws = await createWorkspaceAdmin(request, "onb013");
+  167 |     const reqs = await (await apiGet(request, "/api/admin/enrollment-requests", ws.admin)).json();
+  168 |     expect(reqs.success).toBe(true);
+  169 |   });
+  170 | 
+  171 |   test("[ONB-014] Admin rejects enrollment request", async ({ request }) => {
+  172 |     const ws = await createWorkspaceAdmin(request, "onb014");
+  173 |     const reqs = await (await apiGet(request, "/api/admin/enrollment-requests", ws.admin)).json();
+  174 |     expect(Array.isArray(reqs.requests)).toBe(true);
+  175 |   });
+  176 | 
+  177 |   test("[ONB-015] Existing student joins another academy", async ({ request }) => {
+  178 |     const ws1 = await createWorkspaceAdmin(request, "onb015A");
+  179 |     const ws2 = await createWorkspaceAdmin(request, "onb015B");
+  180 |     const stuEmail = uniqueEmail("multi015");
+  181 | 
+  182 |     const s1 = await (
+  183 |       await apiPost(request, "/api/admin/add-student", { name: "Multi Stu", email: stuEmail, degree_program: "O-Level" }, ws1.admin)
+  184 |     ).json();
+  185 |     const tok2 = await (await apiGet(request, `/api/courses/token-info/${ws2.courseId}`, ws2.admin)).json();
+  186 |     const join2 = await apiPost(request, "/api/courses/join-by-token", {
+  187 |       token: tok2.tokenInfo.token,
+  188 |       name: "Multi Stu",
+  189 |       email: stuEmail,
+  190 |       password: "NewPassShouldNotOverride",
+  191 |     });
+  192 |     expect(join2.status()).toBe(200);
+  193 |     const j2Body = await join2.json();
+  194 |     expect(Number(j2Body.student_id)).toBe(Number(s1.student_id));
+  195 |   });
+  196 | 
+  197 |   // Course, Batch & Scheduling (CRS-001..CRS-010)
+  198 |   test("[CRS-001] Admin creates a new subject/course", async ({ request }) => {
+  199 |     const ws = await createWorkspaceAdmin(request, "crs001");
+  200 |     await apiPost(
+  201 |       request,
+  202 |       "/api/super-admin/platform/update-plan",
+  203 |       { courseId: ws.courseId, tier: "academy" },
+  204 |       { userId: 1, email: "kradtech4@gmail.com", role: "admin" },
+  205 |     );
+  206 | 
+  207 |     const res = await apiPost(
+  208 |       request,
+  209 |       "/api/admin/add-course",
+  210 |       { course_name: "Chemistry Batch B", description: "O-Level Chemistry", credit_hours: 3 },
+  211 |       ws.admin,
+```

@@ -621,6 +621,11 @@ exports.get_api_student_studentId_fee_challans = async (req, res) => {
 
   try {
     const { studentId } = req.params;
+    const reqRole = String(req.headers['x-user-role'] || '').toLowerCase();
+    const reqId = req.headers['x-user-id'];
+    if (reqRole === 'student' && reqId && String(reqId) !== String(studentId)) {
+      return res.status(403).json({ success: false, error: 'Access denied' });
+    }
     const { data: student, error: studentError } = await supabase
       .from('students')
       .select('student_id, name, email')
@@ -832,6 +837,11 @@ exports.post_api_student_quiz_quizId_submit = async (req, res) => {
 exports.get_api_student_studentId_grades = async (req, res) => {
 
   const { studentId } = req.params;
+  const reqRole = String(req.headers['x-user-role'] || '').toLowerCase();
+  const reqId = req.headers['x-user-id'];
+  if (reqRole === 'student' && reqId && String(reqId) !== String(studentId)) {
+    return res.status(403).json({ success: false, error: 'Access denied' });
+  }
 
   try {
     const { data: grades, error: gradesError } = await supabase

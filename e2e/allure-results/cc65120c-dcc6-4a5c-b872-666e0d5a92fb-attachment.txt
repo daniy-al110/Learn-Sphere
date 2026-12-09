@@ -1,0 +1,23 @@
+
+<--- Last few GCs --->
+
+[9704:000002801F4E5000]      717 ms: Scavenge 21.3 (26.1) -> 20.2 (36.1) MB, pooled: 0 MB, 4.04 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[9704:000002801F4E5000]     1102 ms: Scavenge 38.7 (47.0) -> 34.8 (64.7) MB, pooled: 0 MB, 5.74 / 0.00 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+[9704:000002801F4E5000]     1790 ms: Scavenge 51.3 (68.8) -> 42.4 (71.8) MB, pooled: 0 MB, 6.15 / 0.02 ms  (average mu = 1.000, current mu = 1.000) allocation failure; 
+
+FATAL ERROR: NewSpace::EnsureCurrentCapacity Allocation failed - JavaScript heap out of memory
+----- Native stack trace -----
+
+ 1: 00007FF7675A3D9F 
+ 2: 00007FF7661EDCB7 
+ 3: 00007FF765FEE4F7 
+ 4: 00007FF765FAED73 
+ 5: 00007FF765FF08FA 
+ 6: 00007FF765FEFF26 
+ 7: 00007FF766000E82 
+ 8: 00007FF7660009AB 
+ 9: 00007FF7678D24AD 
+10: 00007FF765FEBFC0 
+11: 00007FF76606FDA9 
+12: 00007FF765BE3232 
+13: 0000028057B375FA 

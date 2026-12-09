@@ -32,6 +32,9 @@ router.get('/fee-challans/settings', adminController.get_api_admin_fee_challans_
 router.post('/fee-challans/settings', adminController.post_api_admin_fee_challans_settings);
 router.post('/fee-challans/generate', adminController.post_api_admin_fee_challans_generate);
 router.post('/fee-challans/generate-bulk', adminController.post_api_admin_fee_challans_generate_bulk);
+router.patch('/fee-challans/:id/status', adminController.patch_api_admin_fee_challans_status);
+router.patch('/fee-challans/:id/status', adminController.patch_api_admin_fee_challans_status);
+router.patch('/fee-challans/:id/status', adminController.patch_api_admin_fee_challans_status);
 router.post('/reviews/activate-all', adminController.post_api_admin_reviews_activate_all);
 router.post('/reviews/close-all', adminController.post_api_admin_reviews_close_all);
 router.post('/student-reviews/activate-all', adminController.post_api_admin_student_reviews_activate_all);

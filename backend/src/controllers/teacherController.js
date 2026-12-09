@@ -923,10 +923,34 @@ exports.post_api_teacher_attendance = async (req, res) => {
   const { courseId, attendance } = req.body;
   if (!courseId || !Array.isArray(attendance)) return res.status(400).json({ success: false, error: 'Missing fields: courseId and attendance array are required' });
   try {
+    const reqRole = String(req.headers['x-user-role'] || '').toLowerCase();
+    const reqId = req.headers['x-user-id'];
+    if (reqRole === 'teacher' && reqId) {
+      const { data: cRow } = await supabase
+        .from('courses')
+        .select('teacher_id')
+        .eq('course_id', courseId)
+        .maybeSingle();
+      const isPrimary = cRow && String(cRow.teacher_id) === String(reqId);
+      let isCoTeacher = false;
+      if (!isPrimary) {
+        const { data: ctRow } = await supabase
+          .from('course_teachers')
+          .select('teacher_id')
+          .eq('course_id', courseId)
+          .eq('teacher_id', reqId)
+          .maybeSingle();
+        isCoTeacher = Boolean(ctRow);
+      }
+      if (!isPrimary && !isCoTeacher) {
+        return res.status(403).json({ success: false, error: 'Not assigned to this course' });
+      }
+    }
+
     for (const rec of attendance) {
       const studentId = rec.studentId || rec.student_id;
       const date = rec.date;
-      const status = rec.status;
+      const status = String(rec.status || '').toLowerCase();
       if (!studentId || !date || !['present', 'absent'].includes(status)) continue; // skip invalid
 
       const { data: existing, error: findError } = await supabase
@@ -990,7 +1014,8 @@ exports.get_api_instructor_reports_teacherId = async (req, res) => {
 
 exports.patch_api_teacher_attendance = async (req, res) => {
   const { supabase } = require('../config/db');
-  const { courseId, date, studentId, status } = req.body;
+  const { courseId, date, studentId } = req.body;
+  const status = String(req.body.status || '').toLowerCase();
   if (!courseId || !date || !status) return res.status(400).json({ success: false, error: 'Missing fields' });
   if (!['present', 'absent'].includes(status)) return res.status(400).json({ success: false, error: 'Invalid status' });
   try {
